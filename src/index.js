@@ -165,7 +165,7 @@ export class Goblin {
       const memory = await loadMemory(this.memoryFile);
       const instructions = this.readonly
         ? `Your memory file is at ${this.memoryFile}. You can read it but cannot modify it in this session.`
-        : `Your memory file is at ${this.memoryFile}.\nUse the write_file or edit_file tools to update it when you need to remember instructions or facts across sessions.\nKeep it minimal — only store things genuinely useful in future conversations. Use a markdown bullet list.`;
+        : `Your memory file is at ${this.memoryFile}.\nUse the write_file or edit_file tools to update it when you need to remember instructions or preferences across sessions.\nKeep it minimal — only store things genuinely useful in future conversations accross projects. For project specific notes use AGENTS.md or a changelog. Use a markdown bullet list.`;
       memorySection = `
 ## Memory
 ${instructions}
