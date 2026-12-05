@@ -79,16 +79,12 @@ test("search_web reports the bot challenge page as an error", async () => {
   const challenge =
     '<html><body><div class="anomaly-modal"><form id="challenge-form"></form></div></body></html>';
   mockFetch(async () => makeResponse({ body: challenge }));
-  const result = await searchWeb({ query: "cats" });
-  assert.ok("error" in result);
-  assert.match(result.error, /bot challenge/);
+  await assert.rejects(() => searchWeb({ query: "cats" }), /bot challenge/);
 });
 
 test("search_web reports non-200 responses as an error", async () => {
   mockFetch(async () => makeResponse({ status: 503, body: "" }));
-  const result = await searchWeb({ query: "cats" });
-  assert.ok("error" in result);
-  assert.match(result.error, /503/);
+  await assert.rejects(() => searchWeb({ query: "cats" }), /503/);
 });
 
 test("search_web retries network errors and succeeds", async () => {
@@ -110,11 +106,15 @@ test("search_web gives up after 3 retries on network errors", async () => {
     calls++;
     throw new Error("fetch failed");
   });
-  const result = await searchWeb({ query: "cats" });
+  await assert.rejects(
+    () => searchWeb({ query: "cats" }),
+    (/** @type {Error & {cause?: Error}} */ err) => {
+      assert.match(err.message, /after 4 attempts/);
+      assert.match(err.cause?.message ?? "", /fetch failed/);
+      return true;
+    },
+  );
   assert.equal(calls, 4);
-  assert.ok("error" in result);
-  assert.match(result.error, /after 4 attempts/);
-  assert.match(result.error, /fetch failed/);
 });
 
 test("search_web does not retry an aborted request", async () => {
@@ -125,8 +125,9 @@ test("search_web does not retry an aborted request", async () => {
     calls++;
     throw new Error("fetch failed");
   });
-  const result = await searchWeb({ query: "cats" }, undefined, ac.signal);
+  await assert.rejects(
+    () => searchWeb({ query: "cats" }, undefined, ac.signal),
+    /cancelled/,
+  );
   assert.equal(calls, 1);
-  assert.ok("error" in result);
-  assert.match(result.error, /cancelled/);
 });

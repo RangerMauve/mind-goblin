@@ -29,14 +29,10 @@ export const parameters = {
  * @param {object} parameters
  * @param {string} parameters.path
  * @param {string} parameters.content
- * @returns {Promise<{success: true, path:string}|{error:string}>}
+ * @returns {Promise<{success: true, path:string}>}
  */
 export default async function writeFile({ path, content }) {
-  try {
-    await fs.mkdir(dirname(path), { recursive: true });
-    await fs.writeFile(path, content, "utf8");
-    return { success: true, path };
-  } catch (e) {
-    return { error: e.message };
-  }
+  await fs.mkdir(dirname(path), { recursive: true });
+  await fs.writeFile(path, content, "utf8");
+  return { success: true, path };
 }

@@ -44,28 +44,23 @@ function escapeRegExp(s) {
  * @param {string} parameters.path The absolute or relative path to the file
  * @param {string} parameters.old_text The exact text to find
  * @param {string} parameters.new_text The new text to insert
- * @returns {Promise<{success: true, path: string, replacements: number}|{error: string}>}
+ * @returns {Promise<{success: true, path: string, replacements: number}>}
  */
 export default async function editFile({ path, old_text, new_text }) {
-  try {
-    if (!old_text) {
-      return { error: "old_text must not be empty." };
-    }
-
-    const contents = await fs.readFile(path, "utf8");
-    const escaped = escapeRegExp(old_text);
-
-    if (!new RegExp(escaped).test(contents)) {
-      return {
-        error:
-          "Pattern not found in file. Use read to check the contents and try again.",
-      };
-    }
-
-    const newContents = contents.replace(new RegExp(escaped), new_text);
-    await fs.writeFile(path, newContents, "utf8");
-    return { success: true, path, replacements: 1 };
-  } catch (e) {
-    return { error: e.message };
+  if (!old_text) {
+    throw new Error("old_text must not be empty.");
   }
+
+  const contents = await fs.readFile(path, "utf8");
+  const escaped = escapeRegExp(old_text);
+
+  if (!new RegExp(escaped).test(contents)) {
+    throw new Error(
+      "Pattern not found in file. Use read to check the contents and try again.",
+    );
+  }
+
+  const newContents = contents.replace(new RegExp(escaped), new_text);
+  await fs.writeFile(path, newContents, "utf8");
+  return { success: true, path, replacements: 1 };
 }

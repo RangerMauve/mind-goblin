@@ -77,14 +77,12 @@ test("compacts only the n oldest messages", async () => {
 
 test("errors on an empty history", async () => {
   const ctx = makeCtx([]);
-  const result = await compact({}, ctx);
-  assert.ok(result.error);
+  await assert.rejects(() => compact({}, ctx), /no active conversation/i);
 });
 
 test("errors on an invalid n", async () => {
   const ctx = makeCtx([{ role: USER, content: "hi" }]);
-  const result = await compact({ n: -1 }, ctx);
-  assert.ok(result.error);
+  await assert.rejects(() => compact({ n: -1 }, ctx), /invalid message count/i);
 });
 
 test("is readonly", async () => {

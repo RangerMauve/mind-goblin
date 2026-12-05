@@ -101,6 +101,16 @@ export class ContextOverflowError extends Error {
   }
 }
 
+/**
+ * Raised when the agent forgets to add a summary to a tool call
+ */
+export class MissingSummaryError extends Error {
+  constructor() {
+    super("Try again with a proper summary field in the tool call");
+    this.name = "MissingSummaryError";
+  }
+}
+
 const REQUEST_TIMEOUT = 30 * 60 * 1000;
 
 /** @type {Agent | null} */

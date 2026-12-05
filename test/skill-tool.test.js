@@ -75,9 +75,10 @@ test("skill tool dedupes an already active skill", async () => {
 
 test("skill tool errors on unknown skill", async () => {
   const ctx = await makeSkillContext();
-  const result = await skillTool({ name: "nope" }, ctx);
-  if (!("error" in result)) throw new Error("expected an error result");
-  assert.match(result.error, /Unknown skill: nope/);
+  await assert.rejects(
+    () => skillTool({ name: "nope" }, ctx),
+    /Unknown skill: nope/,
+  );
   assert.equal(ctx.messages.length, 0);
 });
 
@@ -92,23 +93,24 @@ test("unskill tool removes a loaded skill", async () => {
 
 test("unskill tool distinguishes unknown from not loaded", async () => {
   const ctx = await makeSkillContext();
-  const unknown = await unskillTool({ name: "nope" }, ctx);
-  if (!("error" in unknown)) throw new Error("expected an error result");
-  assert.match(unknown.error, /Unknown skill: nope/);
-  const notLoaded = await unskillTool({ name: "alpha" }, ctx);
-  if (!("error" in notLoaded)) throw new Error("expected an error result");
-  assert.match(notLoaded.error, /not currently loaded/);
+  assert.throws(
+    () => unskillTool({ name: "nope" }, ctx),
+    /Unknown skill: nope/,
+  );
+  assert.throws(
+    () => unskillTool({ name: "alpha" }, ctx),
+    /not currently loaded/,
+  );
 });
 
 test("skill and unskill tools error cleanly without skills", async () => {
   const goblin = await makeGoblin({ agentsMd: false });
   const ctx = new Context(goblin, null);
-  const skillResult = await skillTool({ name: "alpha" }, ctx);
-  if (!("error" in skillResult)) throw new Error("expected an error result");
-  assert.match(skillResult.error, /not available/);
-  const unskillResult = await unskillTool({ name: "alpha" }, ctx);
-  if (!("error" in unskillResult)) throw new Error("expected an error result");
-  assert.match(unskillResult.error, /not available/);
+  await assert.rejects(
+    () => skillTool({ name: "alpha" }, ctx),
+    /not available/,
+  );
+  assert.throws(() => unskillTool({ name: "alpha" }, ctx), /not available/);
 });
 
 test("makeSystemPrompt lists skill names and descriptions without paths", async () => {

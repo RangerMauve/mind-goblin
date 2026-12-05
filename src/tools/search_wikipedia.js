@@ -26,11 +26,7 @@ export default async function searchWikipedia({ query }) {
   );
   url.searchParams.set("srsearch", query);
   const response = await fetch(url.href);
-  try {
-    const results = await response.json();
-    const snippet = striptags(results.query.search[0].snippet);
-    return { snippet };
-  } catch (e) {
-    return { error: e.message };
-  }
+  const results = await response.json();
+  const snippet = striptags(results.query.search[0].snippet);
+  return { snippet };
 }

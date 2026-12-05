@@ -5,7 +5,7 @@ import { join } from "node:path";
 import edit from "../src/tools/edit_regex.js";
 import { makeTempDir } from "./helpers.js";
 
-/** @typedef {Awaited<ReturnType<typeof edit>>} EditResult */
+/** @typedef {Extract<Awaited<ReturnType<typeof edit>>, {success: true}>} EditResult */
 
 /**
  * Create a temp file with the given contents and return its path.
@@ -22,14 +22,11 @@ async function makeFile(t, contents, name = "edit.txt") {
 }
 
 /**
- * Assert that an edit result succeeded and narrow its type.
- * @param {EditResult} r
- * @returns {Extract<EditResult, {success: true}>}
+ * Assert that an edit succeeded (it did not throw) and narrow its type.
+ * @param {Awaited<ReturnType<typeof edit>>} r
+ * @returns {EditResult}
  */
 function ok(r) {
-  if ("error" in r) {
-    throw new Error(`expected success, got error: ${r.error}`);
-  }
   return r;
 }
 
@@ -121,28 +118,35 @@ test("case-sensitive by default leaves other case untouched", async (t) => {
 
 test("empty pattern is rejected", async (t) => {
   const f = await makeFile(t, "whatever");
-  const r = await edit({ path: f, pattern: "", replacement: "x" });
-  assert.ok("error" in r && /empty/i.test(r.error));
+  await assert.rejects(
+    () => edit({ path: f, pattern: "", replacement: "x" }),
+    /empty/i,
+  );
 });
 
-test("invalid regex returns error", async (t) => {
+test("invalid regex throws", async (t) => {
   const f = await makeFile(t, "whatever");
-  const r = await edit({ path: f, pattern: "([unclosed", replacement: "x" });
-  assert.ok("error" in r && /invalid regex/i.test(r.error));
+  await assert.rejects(
+    () => edit({ path: f, pattern: "([unclosed", replacement: "x" }),
+    /invalid regex/i,
+  );
 });
 
-test("pattern not found returns error", async (t) => {
+test("pattern not found throws", async (t) => {
   const f = await makeFile(t, "hello world");
-  const r = await edit({ path: f, pattern: "absent", replacement: "x" });
-  assert.ok("error" in r && /not found/i.test(r.error));
+  await assert.rejects(
+    () => edit({ path: f, pattern: "absent", replacement: "x" }),
+    /not found/i,
+  );
 });
 
-test("errors on a nonexistent file", async (t) => {
+test("throws on a nonexistent file", async (t) => {
   await makeTempDir(t);
-  const r = await edit({
-    path: "/no/such/file.txt",
-    pattern: "a",
-    replacement: "b",
-  });
-  assert.ok("error" in r);
+  await assert.rejects(() =>
+    edit({
+      path: "/no/such/file.txt",
+      pattern: "a",
+      replacement: "b",
+    }),
+  );
 });

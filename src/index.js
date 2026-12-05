@@ -340,9 +340,11 @@ ${rows.join("\n")}
               });
             }
           } catch (e) {
+            let message = e.message;
+            if (e.cause) message += "\nCause: " + e.cause.message;
             addMessage({
               role: TOOL,
-              content: `Unable to call tool ${call.function.name}: ${e.message}`,
+              content: `Unable to call tool ${call.function.name}: ${message}`,
               name: call.function.name,
               tool_call_id: call.id,
             });

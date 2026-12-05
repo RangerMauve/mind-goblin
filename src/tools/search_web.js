@@ -76,7 +76,7 @@ export function parseResults(domino, html, num) {
  * @param {number} [parameters.num] - Max results to return (default 10)
  * @param {unknown} [context]
  * @param {AbortSignal} [signal]
- * @returns {Promise<{results: DdgResult[]}|{error: string}>}
+ * @returns {Promise<{results: DdgResult[]}>}
  */
 export default async function searchWeb({ query, num = 10 }, context, signal) {
   const body = new URLSearchParams({
@@ -110,7 +110,7 @@ export default async function searchWeb({ query, num = 10 }, context, signal) {
       break;
     } catch (e) {
       if (signal?.aborted) {
-        return { error: "Search cancelled" };
+        throw new Error("Search cancelled", { cause: e });
       }
       lastError = e;
       // Check this before we sleep for next round
@@ -122,17 +122,14 @@ export default async function searchWeb({ query, num = 10 }, context, signal) {
   }
 
   if (!response) {
-    return {
-      error:
-        "Failed to reach DuckDuckGo after " +
-        (MAX_RETRIES + 1) +
-        " attempts: " +
-        lastError.message,
-    };
+    throw new Error(
+      "Failed to reach DuckDuckGo after " + (MAX_RETRIES + 1) + " attempts",
+      { cause: lastError },
+    );
   }
 
   if (!response.ok) {
-    return { error: "DuckDuckGo returned HTTP " + response.status };
+    throw new Error("DuckDuckGo returned HTTP " + response.status);
   }
 
   const html = await response.text();
@@ -141,10 +138,9 @@ export default async function searchWeb({ query, num = 10 }, context, signal) {
   const doc = domino.createDocument(html, true);
 
   if (doc.querySelector("#challenge-form, .anomaly-modal")) {
-    return {
-      error:
-        "DuckDuckGo served a bot challenge. Try again later or from a different network.",
-    };
+    throw new Error(
+      "DuckDuckGo served a bot challenge. Try again later or from a different network.",
+    );
   }
 
   return { results: parseResults(domino, html, num) };

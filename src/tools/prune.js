@@ -64,7 +64,7 @@ export default function prune({ role, matches, dryRun }, context) {
   /** @type {Message[]} */
   const messages = context.messages;
   if (!messages || messages.length === 0) {
-    return { error: "No active conversation to prune." };
+    throw new Error("No active conversation to prune.");
   }
 
   const protectedIdx = lastUserIdx(messages);
@@ -73,8 +73,8 @@ export default function prune({ role, matches, dryRun }, context) {
   if (matches) {
     try {
       regex = new RegExp(matches);
-    } catch {
-      return { error: `Invalid regex: ${matches}` };
+    } catch (cause) {
+      throw new Error("Invalid regex", { cause });
     }
   }
 

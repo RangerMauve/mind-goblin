@@ -20,15 +20,15 @@ export const parameters = {
  * Load a skill into the conversation by injecting a simulated read.
  * @param {{name: string}} parameters
  * @param {Context} context
- * @returns {Promise<{loaded: string} | {active: boolean, message: string} | {error: string}>}
+ * @returns {Promise<{loaded: string} | {active: boolean, message: string}>}
  */
 export default async function skill({ name }, context) {
   const skills = context.goblin.skills;
   if (!skills) {
-    return { error: "Skills are not available in this session." };
+    throw new Error("Skills are not available in this session.");
   }
   if (!skills.get(name)) {
-    return { error: `Unknown skill: ${name}` };
+    throw new Error(`Unknown skill: ${name}`);
   }
   if (skills.findActive(context.messages).has(name)) {
     return { active: true, message: `Skill ${name} is already in context.` };

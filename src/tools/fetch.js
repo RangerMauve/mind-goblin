@@ -42,31 +42,25 @@ const IMAGE_MIME = {
  * and returns base64 image data for image content types.
  * @param {object} parameters
  * @param {string} parameters.url - The URL to fetch content from
- * @returns {Promise<{text:string}|{image:{data:string,mime:string}}|{error:string}>}
+ * @returns {Promise<{text:string}|{image:{data:string,mime:string}}>}
  */
 export default async function fetchUrl({ url }) {
-  try {
-    const response = await fetch(url);
-    if (!response.ok) {
-      return { error: "Failed to fetch the URL. Status: " + response.status };
-    }
-    const contentType = response.headers.get("Content-Type") ?? "";
-
-    if (IMAGE_MIME[contentType]) {
-      const buffer = Buffer.from(await response.arrayBuffer());
-      return { image: { data: buffer.toString("base64"), mime: contentType } };
-    }
-
-    const text = await response.text();
-
-    if (contentType.includes("text/html")) {
-      const service = await getService();
-      return { text: service.turndown(text) };
-    }
-    return { text };
-  } catch (error) {
-    return {
-      error: "An unexpected error occurred while fetching: " + error.message,
-    };
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error("Failed to fetch the URL. Status: " + response.status);
   }
+  const contentType = response.headers.get("Content-Type") ?? "";
+
+  if (IMAGE_MIME[contentType]) {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return { image: { data: buffer.toString("base64"), mime: contentType } };
+  }
+
+  const text = await response.text();
+
+  if (contentType.includes("text/html")) {
+    const service = await getService();
+    return { text: service.turndown(text) };
+  }
+  return { text };
 }

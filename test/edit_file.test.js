@@ -5,7 +5,7 @@ import { join } from "node:path";
 import edit from "../src/tools/edit_file.js";
 import { makeTempDir } from "./helpers.js";
 
-/** @typedef {Awaited<ReturnType<typeof edit>>} EditResult */
+/** @typedef {Extract<Awaited<ReturnType<typeof edit>>, {success: true}>} EditResult */
 
 /**
  * Create a temp file with the given contents and return its path.
@@ -22,14 +22,11 @@ async function makeFile(t, contents, name = "edit.txt") {
 }
 
 /**
- * Assert that an edit result succeeded and narrow its type.
- * @param {EditResult} r
- * @returns {Extract<EditResult, {success: true}>}
+ * Assert that an edit succeeded (it did not throw) and narrow its type.
+ * @param {Awaited<ReturnType<typeof edit>>} r
+ * @returns {EditResult}
  */
 function ok(r) {
-  if ("error" in r) {
-    throw new Error(`expected success, got error: ${r.error}`);
-  }
   return r;
 }
 
@@ -42,8 +39,10 @@ test("replaces only the first occurrence", async (t) => {
 
 test("errors when not found", async (t) => {
   const f = await makeFile(t, "hello world");
-  const r = await edit({ path: f, old_text: "absent", new_text: "x" });
-  assert.ok("error" in r && /not found/i.test(r.error));
+  await assert.rejects(
+    () => edit({ path: f, old_text: "absent", new_text: "x" }),
+    /not found/i,
+  );
 });
 
 test("literal regex metacharacters are not special", async (t) => {
@@ -55,16 +54,19 @@ test("literal regex metacharacters are not special", async (t) => {
 
 test("empty old_text is rejected", async (t) => {
   const f = await makeFile(t, "whatever");
-  const r = await edit({ path: f, old_text: "", new_text: "x" });
-  assert.ok("error" in r && /empty/i.test(r.error));
+  await assert.rejects(
+    () => edit({ path: f, old_text: "", new_text: "x" }),
+    /empty/i,
+  );
 });
 
 test("errors on a nonexistent file", async (t) => {
   await makeTempDir(t);
-  const r = await edit({
-    path: "/no/such/file.txt",
-    old_text: "a",
-    new_text: "b",
-  });
-  assert.ok("error" in r);
+  await assert.rejects(() =>
+    edit({
+      path: "/no/such/file.txt",
+      old_text: "a",
+      new_text: "b",
+    }),
+  );
 });

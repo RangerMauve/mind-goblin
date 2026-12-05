@@ -43,7 +43,7 @@ export const parameters = {
  * @param {boolean} [parameters.readonly],
  * @param {Context} context
  * @param {AbortSignal} [signal] Cancellation signal
- * @returns {Promise<{content: string}|{error: string}>}
+ * @returns {Promise<{content: string}>}
  */
 export default async function subAgent(
   { prompt, maxIterations, tools, readonly = true },
@@ -58,7 +58,7 @@ export default async function subAgent(
     console.log({ prompt, content });
 
     return { content };
-  } catch (e) {
-    return { error: `Unable to complete sub-agent task: ${e.message}` };
+  } catch (cause) {
+    throw new Error("Unable to complete sub-agent task", { cause });
   }
 }

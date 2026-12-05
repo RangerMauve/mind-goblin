@@ -86,16 +86,15 @@ test("fetch reports non-ok status as error", async () => {
   mockFetch(async () =>
     makeResponse({ status: 404, contentType: "text/html", body: "" }),
   );
-  const result = await fetchTool({ url: "http://missing.com" });
-  assert.ok("error" in result);
-  assert.match(result.error, /404/);
+  await assert.rejects(() => fetchTool({ url: "http://missing.com" }), /404/);
 });
 
 test("fetch reports network errors", async () => {
   mockFetch(async () => {
     throw new Error("getaddrinfo ENOTFOUND");
   });
-  const result = await fetchTool({ url: "http://bad-host" });
-  assert.ok("error" in result);
-  assert.match(result.error, /unexpected error/i);
+  await assert.rejects(
+    () => fetchTool({ url: "http://bad-host" }),
+    /ENOTFOUND/,
+  );
 });

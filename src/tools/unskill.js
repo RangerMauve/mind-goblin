@@ -21,18 +21,18 @@ export const parameters = {
  * @param {object} parameters
  * @param {string} parameters.name
  * @param {Context} context
- * @returns {{unloaded: string} | {error: string}}
+ * @returns {{unloaded: string}}
  */
 export default function unskill({ name }, context) {
   const skills = context.goblin.skills;
   if (!skills) {
-    return { error: "Skills are not available in this session." };
+    throw new Error("Skills are not available in this session.");
   }
   if (!skills.get(name)) {
-    return { error: `Unknown skill: ${name}` };
+    throw new Error(`Unknown skill: ${name}`);
   }
   if (!skills.unloadFrom(name, context.messages)) {
-    return { error: `Skill ${name} is not currently loaded.` };
+    throw new Error(`Skill ${name} is not currently loaded.`);
   }
   return { unloaded: name };
 }

@@ -50,7 +50,7 @@ export const parameters = {
  * @param {string} parameters.replacement The replacement text
  * @param {boolean} [parameters.all] Replace all occurrences (default false)
  * @param {boolean} [parameters.caseInsensitive] Case-insensitive matching (default false)
- * @returns {Promise<{success: true, path: string, replacements: number}|{error: string}>}
+ * @returns {Promise<{success: true, path: string, replacements: number}>}
  */
 export default async function editRegex({
   path,
@@ -59,43 +59,38 @@ export default async function editRegex({
   all = false,
   caseInsensitive = false,
 }) {
-  try {
-    if (!pattern) {
-      return { error: "pattern must not be empty." };
-    }
-
-    let re;
-    try {
-      re = new RegExp(pattern, `m${caseInsensitive ? "i" : ""}`);
-    } catch (e) {
-      return { error: `Invalid regex pattern: ${e.message}` };
-    }
-
-    const contents = await fs.readFile(path, "utf8");
-
-    const gRe = new RegExp(pattern, `gm${caseInsensitive ? "i" : ""}`);
-    const matches = contents.match(gRe);
-    const total = matches ? matches.length : 0;
-    if (total === 0) {
-      return {
-        error:
-          "Pattern not found in file. Use read to check the contents and try again.",
-      };
-    }
-
-    let newContents;
-    let replacements;
-    if (all) {
-      newContents = contents.replace(gRe, replacement);
-      replacements = total;
-    } else {
-      newContents = contents.replace(re, replacement);
-      replacements = 1;
-    }
-
-    await fs.writeFile(path, newContents, "utf8");
-    return { success: true, path, replacements };
-  } catch (e) {
-    return { error: e.message };
+  if (!pattern) {
+    throw new Error("pattern must not be empty.");
   }
+
+  let re;
+  try {
+    re = new RegExp(pattern, `m${caseInsensitive ? "i" : ""}`);
+  } catch (cause) {
+    throw new Error(`Invalid regex pattern`, { cause });
+  }
+
+  const contents = await fs.readFile(path, "utf8");
+
+  const gRe = new RegExp(pattern, `gm${caseInsensitive ? "i" : ""}`);
+  const matches = contents.match(gRe);
+  const total = matches ? matches.length : 0;
+  if (total === 0) {
+    throw new Error(
+      "Pattern not found in file. Use read to check the contents and try again.",
+    );
+  }
+
+  let newContents;
+  let replacements;
+  if (all) {
+    newContents = contents.replace(gRe, replacement);
+    replacements = total;
+  } else {
+    newContents = contents.replace(re, replacement);
+    replacements = 1;
+  }
+
+  await fs.writeFile(path, newContents, "utf8");
+  return { success: true, path, replacements };
 }

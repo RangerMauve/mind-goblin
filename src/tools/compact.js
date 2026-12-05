@@ -27,12 +27,12 @@ export const parameters = {
 export default async function compact({ n }, context, signal) {
   const messages = context.messages;
   if (!messages || messages.length === 0) {
-    return { error: "No active conversation to compact." };
+    throw new Error("No active conversation to compact.");
   }
 
   const count = n ?? messages.length;
   if (!Number.isInteger(count) || count <= 0) {
-    return { error: `Invalid message count: ${n}` };
+    throw new Error(`Invalid message count: ${n}`);
   }
 
   const { compacted, stats } = await compactMessages(

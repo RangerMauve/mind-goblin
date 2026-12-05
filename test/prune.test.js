@@ -256,10 +256,9 @@ test("dryRun with no args reports previous-turn tool results", () => {
   assert.equal(messages[2].content, "AAA"); // untouched
 });
 
-test("invalid regex returns error", () => {
+test("invalid regex throws", () => {
   const ctx = makeCtx([{ role: "user", content: "hi" }]);
-  const result = prune({ matches: "[" }, ctx);
-  assert.ok(result.error);
+  assert.throws(() => prune({ matches: "[" }, ctx), /invalid regex/i);
 });
 
 test("no matches returns 0", () => {
