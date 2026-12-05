@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { isWithinRoot, makeProgressLogging } from "../src/progress-logging.js";
+import { MissingSummaryError } from "../src/utils.js";
 import { Logger } from "../src/logger.js";
 
 describe("isWithinRoot", () => {
@@ -433,6 +434,70 @@ describe("regex edit confirm text", () => {
     assert.ok(!prompt.includes("→"));
     assert.ok(prompt.includes("- foo"));
     assert.ok(prompt.includes("+ bar"));
+  });
+});
+
+describe("missing summary", () => {
+  /**
+   * Run a pre-tool handler that requires a summary and assert it throws.
+   * @param {string} name
+   * @param {object} args
+   * @param {object} [opts]
+   */
+  async function expectMissingSummary(name, args, opts = {}) {
+    /** @type {any} */
+    const logger = {
+      info: () => {},
+      warn: () => {},
+    };
+    const { onbeforetool } = makeProgressLogging({ logger, ...opts });
+    await assert.rejects(
+      () => onbeforetool(name, args),
+      (err) => err instanceof MissingSummaryError,
+    );
+  }
+
+  test("shell_command throws without a summary", async () => {
+    await expectMissingSummary("shell_command", { command: "ls -la" });
+  });
+
+  test("write_file throws without a summary", async () => {
+    await expectMissingSummary("write_file", {
+      path: "./x.txt",
+      content: "hi",
+    });
+  });
+
+  test("edit_file throws without a summary", async () => {
+    await expectMissingSummary("edit_file", {
+      path: "./x.txt",
+      old_text: "a",
+      new_text: "b",
+    });
+  });
+
+  test("edit_regex throws without a summary", async () => {
+    await expectMissingSummary("edit_regex", {
+      path: "./x.txt",
+      pattern: "a",
+      replacement: "b",
+    });
+  });
+
+  test("shell_command throws even when allowAll is set", async () => {
+    await expectMissingSummary(
+      "shell_command",
+      { command: "rm -rf /" },
+      { allowAll: true },
+    );
+  });
+
+  test("tools that do not use a summary are unaffected", async () => {
+    /** @type {any} */
+    const logger = { info: () => {}, warn: () => {} };
+    const { onbeforetool } = makeProgressLogging({ logger });
+    await assert.doesNotReject(() => onbeforetool("read", { path: "./x" }));
+    await assert.doesNotReject(() => onbeforetool("compact", {}));
   });
 });
 

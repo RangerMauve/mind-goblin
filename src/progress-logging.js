@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { check } from "./tools/shell_command.js";
 import { color, INFO, QUIET, WARN } from "./ansi.js";
 import { Logger } from "./logger.js";
+import { MissingSummaryError } from "./utils.js";
 import { isAbsolute, relative, resolve } from "node:path";
 
 /**
@@ -38,6 +39,14 @@ export function makeProgressLogging({
     logger.quiet(message);
   }
 
+  /**
+   * Ensure the LLM supplied a summary for a tool that requires one.
+   * @param {string} [summary]
+   */
+  function requireSummary(summary) {
+    if (!summary) throw new MissingSummaryError();
+  }
+
   /** @type {Record<string, (args: any) => void | Promise<void>>} */
   const beforeToolHandlers = {
     /** @param {{path: string}} args */
@@ -68,9 +77,10 @@ export function makeProgressLogging({
     skill: ({ name }) => logger.info(`Loading skill: ${name}`),
     /** @param {{name: string}} args */
     unskill: ({ name }) => logger.info(`Unloading skill: ${name}`),
-    /** @param {{command: string, summary: string}} args */
+    /** @param {{command: string, summary?: string}} args */
     async shell_command(args) {
       const { command, summary } = args;
+      requireSummary(summary);
       if (check(command)) {
         if (allowAll) {
           logger.info(`! (dangerous, auto-approved) ${summary} - ${command}`);
@@ -86,8 +96,9 @@ export function makeProgressLogging({
         logger.info(`Shell: ${summary}`);
       }
     },
-    /** @param {{path: string, content: string, summary: string}} args */
+    /** @param {{path: string, content: string, summary?: string}} args */
     async write_file(args) {
+      requireSummary(args.summary);
       if (allowAll || (allowLocal && isWithinRoot(args.path, process.cwd()))) {
         logger.info(`Writing: ${args.path} — ${args.summary}`);
       } else if (confirm) {
@@ -108,8 +119,9 @@ export function makeProgressLogging({
         logger.info(`Writing: ${args.path} — ${args.summary}`);
       }
     },
-    /** @param {{path: string, old_text: string, new_text: string, summary: string}} args */
+    /** @param {{path: string, old_text: string, new_text: string, summary?: string}} args */
     async edit_file(args) {
+      requireSummary(args.summary);
       if (allowAll || (allowLocal && isWithinRoot(args.path, process.cwd()))) {
         logger.info(`Editing: ${args.path} — ${args.summary}`);
       } else if (confirm) {
@@ -121,8 +133,9 @@ export function makeProgressLogging({
         logger.info(`Editing: ${args.path} — ${args.summary}`);
       }
     },
-    /** @param {{path: string, pattern: string, replacement: string, summary: string, all?: boolean, caseInsensitive?: boolean}} args */
+    /** @param {{path: string, pattern: string, replacement: string, summary?: string, all?: boolean, caseInsensitive?: boolean}} args */
     async edit_regex(args) {
+      requireSummary(args.summary);
       if (allowAll || (allowLocal && isWithinRoot(args.path, process.cwd()))) {
         logger.info(`Editing (regex): ${args.path} — ${args.summary}`);
       } else if (confirm) {
