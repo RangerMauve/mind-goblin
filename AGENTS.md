@@ -163,6 +163,7 @@ Conventional Commits style: `type: summary`.
 
 Rules:
 
+- **Check `git status` before committing.** Stage only the files you meant to change (explicit paths, not `git add -A`), so untracked or unrelated files don't get swept in.
 - **One line.** Short, natural description. No trailing period.
 - **No scope.** The type prefix is enough. (Rare exceptions exist but the norm is no scope.)
 - **Name the thing.** Lead with the feature/command/tool being changed:
