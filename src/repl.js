@@ -201,16 +201,25 @@ export async function repl(options) {
 
   while (true) {
     try {
-      const content = interjection || (await rl.question("> "));
-      interjection = "";
-      // Run shell commands directly, recording them as a tool call in the history
+      // Get any unread interjection or prompt the user for input.
+      let content = "";
+      if (!interjection) {
+        content = await rl.question("> ");
+      } else {
+        context.logger.info("Reading interjection");
+        content = interjection;
+        interjection = "";
+      }
+      // Run command if it's seen
       if (commands.has(content)) {
         using cancel = makeCancelSignalResource(input);
         await commands.run(content, context, cancel.signal);
       } else if (content.trimStart().startsWith("/")) {
         context.logger.warn(`Unknown command: ${content.trim()}. Try /help`);
       } else {
+        // Add user message to history
         if (content.trim()) context.messages.push({ role: USER, content });
+        // Listen for interjections
         rl.on("line", onLine);
         try {
           await context.crank();
