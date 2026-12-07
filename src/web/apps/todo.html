@@ -1,0 +1,120 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>todo</title>
+<style>
+  @import url("agregore://theme/style.css");
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    padding: 1rem;
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+  h1 {
+    font-size: 1.25rem;
+  }
+  #bar {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  #input {
+    flex: 1;
+    font: inherit;
+    padding: 0.25rem;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+  }
+  li.done span {
+    text-decoration: line-through;
+    opacity: 0.5;
+  }
+  li span {
+    flex: 1;
+  }
+  li button {
+    font: inherit;
+    cursor: pointer;
+  }
+</style>
+<header>
+  <h1>todo</h1>
+  <div id="bar">
+    <input id="input" type="text" placeholder="add a task" autocomplete="off" />
+    <button id="add">add</button>
+  </div>
+</header>
+<ul id="list"></ul>
+<script>
+  const KEY = "mindgoblin.web.todos";
+  let todos = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+
+  const list = document.getElementById("list");
+  const input = document.getElementById("input");
+  const add = document.getElementById("add");
+
+  function save() {
+    localStorage.setItem(KEY, JSON.stringify(todos));
+  }
+
+  function render() {
+    list.innerHTML = "";
+    for (const [i, t] of todos.entries()) {
+      const li = document.createElement("li");
+      if (t.done) li.className = "done";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = t.done;
+      cb.onchange = () => {
+        t.done = cb.checked;
+        save();
+        render();
+      };
+      const span = document.createElement("span");
+      span.textContent = t.text;
+      span.onclick = () => {
+        t.done = !t.done;
+        save();
+        render();
+      };
+      const del = document.createElement("button");
+      del.textContent = "×";
+      del.onclick = () => {
+        todos.splice(i, 1);
+        save();
+        render();
+      };
+      li.append(cb, span, del);
+      list.appendChild(li);
+    }
+  }
+
+  function addItem() {
+    const text = input.value.trim();
+    if (!text) return;
+    todos.push({ text, done: false });
+    input.value = "";
+    save();
+    render();
+  }
+
+  add.onclick = addItem;
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addItem();
+    }
+  });
+
+  render();
+</script>

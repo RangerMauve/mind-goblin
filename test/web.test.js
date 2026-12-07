@@ -283,3 +283,53 @@ test("makeGuard extraShellCommands overrides the web allowlist", async () => {
     /blocked/,
   );
 });
+
+test("GET /apps serves an index listing apps", async () => {
+  const r = await fetch(`http://127.0.0.1:${port}/apps`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type") ?? "", /text\/html/);
+  const text = await r.text();
+  assert.match(text, /todo/);
+});
+
+test("GET /apps/ serves the same index", async () => {
+  const r = await fetch(`http://127.0.0.1:${port}/apps/`);
+  assert.equal(r.status, 200);
+  const text = await r.text();
+  assert.match(text, /todo/);
+});
+
+test("GET /apps/todo serves the app (auto-appends .html)", async () => {
+  const r = await fetch(`http://127.0.0.1:${port}/apps/todo`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type") ?? "", /text\/html/);
+  assert.match(await r.text(), /<title>todo<\/title>/);
+});
+
+test("GET /apps/todo.html serves the app (exact path)", async () => {
+  const r = await fetch(`http://127.0.0.1:${port}/apps/todo.html`);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /<title>todo<\/title>/);
+});
+
+test("GET /apps/nonexistent returns 404", async () => {
+  const r = await fetch(`http://127.0.0.1:${port}/apps/nonexistent`);
+  assert.equal(r.status, 404);
+});
+
+test("GET /apps/../index.html is rejected (traversal)", async () => {
+  // fetch() normalizes ".." before sending, so use raw http to test the guard
+  const { default: http } = await import("node:http");
+  const status = await new Promise((resolve, reject) => {
+    const req = http.request(
+      { host: "127.0.0.1", port, path: "/apps/../index.html", method: "GET" },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+  assert.notEqual(status, 200);
+});

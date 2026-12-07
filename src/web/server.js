@@ -1,5 +1,5 @@
 import http from "node:http";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Goblin } from "../index.js";
@@ -12,6 +12,7 @@ import { Context } from "../context.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML = path.join(here, "index.html");
+const APPS_DIR = path.join(here, "apps");
 
 // Extra shell commands the web session may run without confirmation,
 // beyond the built-in shell_command allowlist. A web session can't be
@@ -121,6 +122,61 @@ async function handle(req, res, goblin, ac) {
       });
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ messages }));
+      return;
+    }
+    if (req.method === "GET" && (req.url === "/apps" || req.url === "/apps/")) {
+      const entries = await readdir(APPS_DIR);
+      const apps = entries.filter((f) => f.endsWith(".html")).sort();
+      const links = apps
+        .map(
+          (f) =>
+            `<li><a href="/apps/${f}">${f.replace(/\.html$/, "")}</a></li>`,
+        )
+        .join("\n");
+      const html = `<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apps</title>
+<style>
+  @import url("agregore://theme/style.css");
+  body { max-width: 30rem; margin: 2rem auto; padding: 0 1rem; }
+  ul { padding: 0; list-style: none; }
+  li { padding: .25rem 0; }
+  a { text-decoration: none; }
+</style>
+<h1>apps</h1>
+<ul>
+${links}
+</ul>`;
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(html);
+      return;
+    }
+    if (req.method === "GET" && req.url?.startsWith("/apps/")) {
+      const name = req.url.slice("/apps/".length);
+      if (name.includes("..")) {
+        res.writeHead(400, { "content-type": "text/plain" });
+        res.end("bad request");
+        return;
+      }
+      const filePath = path.join(APPS_DIR, name);
+      try {
+        const content = await readFile(filePath, "utf8");
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        res.end(content);
+      } catch (e) {
+        if (e.code === "ENOENT" && !name.endsWith(".html")) {
+          try {
+            const content = await readFile(filePath + ".html", "utf8");
+            res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+            res.end(content);
+            return;
+          } catch {
+            /* fall through to 404 */
+          }
+        }
+        res.writeHead(404, { "content-type": "text/plain" });
+        res.end("not found");
+      }
       return;
     }
     res.writeHead(404, { "content-type": "text/plain" });
