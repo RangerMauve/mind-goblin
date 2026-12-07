@@ -161,7 +161,14 @@ export function makeProgressLogging({
 
   const onthinking = showThinking ? onprogress : undefined;
 
-  return { onprogress, onbeforetool, onthinking };
+  /**
+   * Fired once when the agent's context usage exceeds the warning threshold.
+   * @param {number} pct
+   */
+  const oncontextwarning = (pct) =>
+    logger.warn(`Context ${pct}% full — the agent has been told to prune`);
+
+  return { onprogress, onbeforetool, onthinking, oncontextwarning };
 
   /**
    * Render a line diff with color-coded prefixes. Unchanged runs longer than

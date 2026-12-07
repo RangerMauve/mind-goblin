@@ -197,6 +197,7 @@ ${rows.join("\n")}
    * @param {(message: string) => void|Promise<void>} [options.onprogress] Optional callback for progress on the task
    * @param {(name:string, args: object) => void|Promise<void>} [options.onbeforetool] Optional callback before each tool call. Throw to cancel the tool.
    * @param {(message: string) => void|Promise<void>} [options.onthinking] Optional callback for intermediate thinking steps
+   * @param {(pct: number) => void|Promise<void>} [options.oncontextwarning] Optional callback fired once when context usage exceeds the warning threshold
    * @param {() => string} [options.onInterjection] Optional callback checked after the first chat and before each subsequent chat; returning a non-empty string appends it as a user message and runs a fresh chat round before continuing the loop
    * @param {() => CancelResource?} [options.listenForCancel] Optional function to listen on canellation during inference
    * @param {AbortSignal} [options.signal] Fallback signal if listenForCancel is not provided
@@ -209,6 +210,7 @@ ${rows.join("\n")}
       onprogress,
       onbeforetool,
       onthinking,
+      oncontextwarning,
       onInterjection,
       listenForCancel = () => null,
       signal,
@@ -243,7 +245,7 @@ ${rows.join("\n")}
           fetch: this.fetch,
         });
         if (this.debug) console.log(message);
-        this.#checkUsage(usage, messages);
+        this.#checkUsage(usage, messages, oncontextwarning);
         return message;
       };
 
@@ -386,6 +388,7 @@ ${rows.join("\n")}
         onprogress,
         onbeforetool,
         onthinking,
+        oncontextwarning,
         listenForCancel,
         signal,
       });
@@ -400,8 +403,9 @@ ${rows.join("\n")}
    * Inject a one-time context usage warning if prompt tokens exceed 70% of the context window.
    * @param {import("./utils.js").Usage | null} usage
    * @param {Message[]} messages
+   * @param {((pct: number) => void|Promise<void>) | undefined} oncontextwarning
    */
-  #checkUsage(usage, messages) {
+  #checkUsage(usage, messages, oncontextwarning) {
     if (!usage || this.#contextWindow <= 0 || this.#pruneWarned) return;
     const pct = usage.prompt_tokens / this.#contextWindow;
     if (pct >= 0.7) {
@@ -411,6 +415,7 @@ ${rows.join("\n")}
         content: `[Context: ${rounded}% used. Use the prune tool to remove messages you no longer need.]`,
       });
       this.#pruneWarned = true;
+      void oncontextwarning?.(rounded);
     }
   }
 

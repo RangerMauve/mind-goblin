@@ -166,6 +166,38 @@ test("injects warning message when context usage exceeds 70%", async () => {
   assert.match(warning.content, /Context: 80% used/);
 });
 
+test("fires oncontextwarning once with the rounded percentage", async () => {
+  chatCallCount = 0;
+  /** @type {number[]} */
+  const warnings = [];
+  const goblin = new Goblin({
+    config: makeConfig(),
+    agentsMd: false,
+    memoryFile: null,
+  });
+  /** @type {Message[]} */
+  const history = [{ role: USER, content: "hello" }];
+  await goblin.crank(history, {
+    oncontextwarning: (pct) => {
+      warnings.push(pct);
+    },
+  });
+
+  assert.deepEqual(warnings, [80], "callback should fire once with 80");
+});
+
+test("oncontextwarning is optional", async () => {
+  chatCallCount = 0;
+  const goblin = new Goblin({
+    config: makeConfig(),
+    agentsMd: false,
+    memoryFile: null,
+  });
+  /** @type {Message[]} */
+  const history = [{ role: USER, content: "hello" }];
+  await assert.doesNotReject(() => goblin.crank(history));
+});
+
 test("warning appears only once across multiple turns", async () => {
   chatCallCount = 0;
   requests = [];

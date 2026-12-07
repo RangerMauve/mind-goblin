@@ -276,6 +276,24 @@ describe("makeProgressLogging with allowAll", () => {
   });
 });
 
+describe("context warning logging", () => {
+  test("oncontextwarning logs a warn line with the percentage", async () => {
+    /** @type {string[]} */
+    const warned = [];
+    const logger = new Logger({
+      useColors: false,
+      log: (msg) => {
+        warned.push(msg);
+      },
+    });
+    const { oncontextwarning } = makeProgressLogging({ logger });
+    assert.ok(oncontextwarning, "should return an oncontextwarning callback");
+    await oncontextwarning(80);
+    assert.equal(warned.length, 1);
+    assert.ok(warned[0].includes("80%"), "should include the percentage");
+  });
+});
+
 describe("prune logging", () => {
   /**
    * Run a prune pre-tool handler and capture the info log line.
