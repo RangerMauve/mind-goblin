@@ -13,6 +13,13 @@ import { Context } from "../context.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML = path.join(here, "index.html");
 
+// Extra shell commands the web session may run without confirmation,
+// beyond the built-in shell_command allowlist. A web session can't be
+// interactively confirmed, so keep this to the minimum the session's
+// job needs (the web goblin is expected to modify mind-goblin and
+// commit the result).
+const WEB_SHELL_ALLOWLIST = ["git commit", "git add", "git rm"];
+
 /**
  * Build the extra system prompt for a web session.
  * @param {boolean} readonly Whether the goblin runs readonly
@@ -35,12 +42,21 @@ You are running in a web browser session. The UI is the static page at ${INDEX_H
  * Build the onbeforetool guard for a web session. Safe operations are
  * auto-approved; anything else is blocked by throwing, which crank records
  * as a tool error the model can react to.
+ * @param {{extraShellCommands?: string[]}} [options] Additional shell command allowlist entries, defaulting to WEB_SHELL_ALLOWLIST.
  * @returns {(name: string, args: {command?: string, path?: string, [key: string]: any}) => Promise<void>}
  */
-export function makeGuard() {
+export function makeGuard(
+  {
+    extraShellCommands = WEB_SHELL_ALLOWLIST,
+  } = /** @type {{extraShellCommands?: string[]}} */ ({}),
+) {
   const root = process.cwd();
   return async function onbeforetool(name, args) {
-    if (name === "shell_command" && args.command && check(args.command)) {
+    if (
+      name === "shell_command" &&
+      args.command &&
+      check(args.command, extraShellCommands)
+    ) {
       throw new Error(
         `blocked: shell command requires confirmation and is not allowed in this session: ${args.command}`,
       );

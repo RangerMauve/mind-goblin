@@ -261,3 +261,25 @@ test("unknown routes 404", async () => {
   const r = await fetch(`http://127.0.0.1:${port}/nope`);
   assert.equal(r.status, 404);
 });
+
+test("makeGuard auto-approves the web shell allowlist", async () => {
+  const guard = makeGuard();
+  await assert.doesNotReject(
+    guard("shell_command", { command: "git commit -m x" }),
+  );
+  await assert.doesNotReject(guard("shell_command", { command: "git add ." }));
+  await assert.doesNotReject(guard("shell_command", { command: "git rm foo" }));
+  await assert.rejects(
+    guard("shell_command", { command: "git push" }),
+    /blocked/,
+  );
+});
+
+test("makeGuard extraShellCommands overrides the web allowlist", async () => {
+  const guard = makeGuard({ extraShellCommands: ["git push"] });
+  await assert.doesNotReject(guard("shell_command", { command: "git push" }));
+  await assert.rejects(
+    guard("shell_command", { command: "git commit -m x" }),
+    /blocked/,
+  );
+});

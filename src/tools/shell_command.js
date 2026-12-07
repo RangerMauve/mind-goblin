@@ -170,14 +170,30 @@ const FIND_ACTIONS = ["-delete", "-exec", "-execdir", "-ok", "-okdir"];
 const SHELL_JOINERS = /\s*(?:&&|\|\||&|;|\|)\s*/g;
 
 /**
+ * Check if a command matches a single allowlist entry.
+ * Entries match exactly or as a space-separated prefix, so
+ * "ls " allows "ls" and "ls -la" but not "lsfoo".
+ * @param {string} command
+ * @param {string} entry An allowlist entry
+ * @returns {boolean}
+ */
+function matchesEntry(command, entry) {
+  const base = entry.replace(/\s+$/, "");
+  return command === base || command.startsWith(base + " ");
+}
+
+/**
  * Check if a command matches an allowed command.
  * Entries match exactly or as a space-separated prefix, so
  * "ls " allows "ls" and "ls -la" but not "lsfoo".
  * Special case: `cd` is allowed to the cwd or any subdirectory.
+ * Callers can extend the list at runtime with `extraCommands`, a list
+ * of entries checked with the same prefix semantics.
  * @param {string} command
+ * @param {string[]} [extraCommands] Additional allowlist entries
  * @returns {boolean}
  */
-export function isAllowed(command) {
+export function isAllowed(command, extraCommands = []) {
   const idx = command.indexOf(" ");
   const key = idx === -1 ? command : command.slice(0, idx);
 
@@ -193,12 +209,12 @@ export function isAllowed(command) {
   }
 
   const entries = ALLOWED_COMMANDS.get(key);
-  if (!entries) return false;
-  for (const cmd of entries) {
-    const base = cmd.replace(/\s+$/, "");
-    if (command === base || command.startsWith(base + " ")) return true;
+  if (entries) {
+    for (const cmd of entries) {
+      if (matchesEntry(command, cmd)) return true;
+    }
   }
-  return false;
+  return extraCommands.some((entry) => matchesEntry(command, entry));
 }
 
 /**
@@ -446,9 +462,10 @@ export function splitLines(command) {
  * innermost command before these checks, so a wrapper can't mask a
  * dangerous command.
  * @param {string} line
+ * @param {string[]} [extraCommands] Additional allowlist entries
  * @returns {boolean}
  */
-export function checkLine(line) {
+export function checkLine(line, extraCommands = []) {
   // Strip quoted spans so their metacharacters are treated as data.
   const { stripped, doubleQuoted } = stripQuotedArgs(line.trim());
   // Unterminated quoting can't be parsed safely.
@@ -481,7 +498,9 @@ export function checkLine(line) {
   // dangerous inner command such as `find . -delete`.
   return !subcommands.every((subcommand) => {
     const inner = unwrap(subcommand);
-    return inner !== null && isAllowed(inner) && !hasFindAction(inner);
+    return (
+      inner !== null && isAllowed(inner, extraCommands) && !hasFindAction(inner)
+    );
   });
 }
 
@@ -492,11 +511,12 @@ export function checkLine(line) {
  * each line is checked independently. If any line is not safe, the
  * whole command requires confirmation.
  * @param {string} command
+ * @param {string[]} [extraCommands] Additional allowlist entries
  * @returns {boolean}
  */
-export function check(command) {
+export function check(command, extraCommands = []) {
   const lines = splitLines(command);
-  return lines.some((line) => checkLine(line));
+  return lines.some((line) => checkLine(line, extraCommands));
 }
 
 export const name = "shell_command";

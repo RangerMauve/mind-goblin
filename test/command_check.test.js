@@ -398,3 +398,25 @@ test("checkLine: find with -delete is not safe", () => {
 test("checkLine: find without actions is safe", () => {
   assert.equal(checkLine("find . -name *.js"), false);
 });
+
+test("isAllowed matches extra allowlist entries", () => {
+  assert.equal(isAllowed("git commit -m x"), false);
+  assert.ok(isAllowed("git commit -m x", ["git commit"]));
+  assert.ok(isAllowed("git commit", ["git commit"]));
+});
+
+test("isAllowed extra entries respect word boundaries", () => {
+  assert.equal(isAllowed("git committee", ["git commit"]), false);
+});
+
+test("check accepts extra allowlist entries", () => {
+  assert.equal(
+    check("git add . && git commit -m x", ["git add", "git commit"]),
+    false,
+  );
+  assert.equal(check("git push origin", ["git commit"]), true);
+});
+
+test("checkLine extra entries do not bypass find action checks", () => {
+  assert.equal(checkLine("find . -delete", ["find"]), true);
+});
