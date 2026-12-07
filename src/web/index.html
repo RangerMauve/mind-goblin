@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>mind-goblin</title>
 <style>
-  :root { color-scheme: dark; }
+  @import url("agregore://theme/style.css");
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; background: #111; color: #eee; }
+  body { margin: 0; display: flex; flex-direction: column; height: 100vh; }
   #log { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: .5rem; }
-  .msg { max-width: 80%; padding: .5rem .75rem; border-radius: .5rem; white-space: pre-wrap; word-wrap: break-word; }
-  .user { align-self: flex-end; background: #333; }
-  .assistant { align-self: flex-start; background: #222; }
-  .tool { align-self: flex-start; max-width: 90%; font-size: .75rem; opacity: .5; padding: 0 .75rem; white-space: pre-wrap; word-wrap: break-word; }
-  .error { align-self: center; color: #f66; }
-  #bar { display: flex; gap: .5rem; padding: .75rem; border-top: 1px solid #333; }
-  textarea { flex: 1; resize: none; background: #1a1a1a; color: #eee; border: 1px solid #333; border-radius: .5rem; padding: .5rem; font: inherit; max-height: 8rem; }
-  button { border: 0; border-radius: .5rem; background: #444; color: #eee; padding: 0 1rem; cursor: pointer; }
+  .msg { max-width: 80%; white-space: pre-wrap; word-wrap: break-word; }
+  .msg .label { font-weight: bold; }
+  .user { align-self: flex-end; }
+  .assistant { align-self: flex-start; }
+  .tool { align-self: flex-start; max-width: 90%; white-space: pre-wrap; word-wrap: break-word; }
+  details.tool > div { margin-top: .25rem; padding-left: 1rem; }
+  .error { align-self: center; }
+  #bar { display: flex; gap: .5rem; padding: .75rem; }
+  textarea { flex: 1; resize: none; font: inherit; max-height: 8rem; }
   button:disabled { opacity: .5; }
 </style>
 </head>
@@ -25,6 +26,7 @@
 <div id="bar">
   <textarea id="input" rows="1" placeholder="talk to the goblin"></textarea>
   <button id="send">send</button>
+  <button id="clear">clear</button>
 </div>
 <script>
 const KEY = "mindgoblin.web.messages";
@@ -33,6 +35,7 @@ let busy = false;
 const log = document.getElementById("log");
 const input = document.getElementById("input");
 const send = document.getElementById("send");
+const clear = document.getElementById("clear");
 
 function save() {
   localStorage.setItem(KEY, JSON.stringify(messages));
@@ -45,21 +48,89 @@ function el(cls, text) {
   return d;
 }
 
+function labeled(cls, label, text) {
+  const d = document.createElement("div");
+  d.className = cls;
+  const l = document.createElement("div");
+  l.className = "label";
+  l.textContent = label;
+  d.appendChild(l);
+  d.appendChild(document.createTextNode(text));
+  return d;
+}
+
+/**
+ * Render a short human-readable label for a tool call, mirroring the labels
+ * used by progress-logging in the REPL. Only the params shown there are used
+ * (e.g. `summary` for shell/write/edit). Unknown tools fall back to the raw
+ * JSON args, truncated.
+ * @param {string} name
+ * @param {any} args
+ */
+function describeTool(name, args) {
+  switch (name) {
+    case "read":
+      return "Reading: " + args.path;
+    case "fetch":
+      return "Fetch: " + args.url;
+    case "search_web":
+      return 'Searching "' + args.query + '"';
+    case "sub_agent":
+      return "Sub Agent: " + String(args.prompt).split(".")[0].trim() + "...";
+    case "prune": {
+      const parts = [];
+      if (args.dryRun) parts.push("(dry run)");
+      if (args.role) parts.push("role=" + args.role);
+      if (args.matches) parts.push("/" + args.matches + "/");
+      return parts.length ? "Pruning: " + parts.join(" ") : "Pruning previous turn";
+    }
+    case "compact":
+      return args.n ? "Compacting: " + args.n + " oldest messages" : "Compacting: full history";
+    case "skill":
+      return "Loading skill: " + args.name;
+    case "unskill":
+      return "Unloading skill: " + args.name;
+    case "shell_command":
+      return "Shell: " + args.summary + (args.command ? " — " + args.command : "");
+    case "write_file":
+      return "Writing: " + args.path + " — " + args.summary;
+    case "edit_file":
+      return "Editing: " + args.path + " — " + args.summary;
+    case "edit_regex":
+      return "Editing (regex): " + args.path + " — " + args.summary;
+    default:
+      return name + " " + JSON.stringify(args).slice(0, 120);
+  }
+}
+
 function render() {
   log.innerHTML = "";
   for (const m of messages) {
     if (m.role === "system") continue;
     if (m.role === "user") {
-      log.appendChild(el("msg user", m.content));
+      log.appendChild(labeled("msg user", "you", m.content));
     } else if (m.role === "assistant") {
       if (typeof m.content === "string" && m.content) {
-        log.appendChild(el("msg assistant", m.content));
+        log.appendChild(labeled("msg assistant", "goblin", m.content));
       }
       for (const c of m.tool_calls ?? []) {
-        log.appendChild(el("tool", "⚙ " + c.function.name + " " + c.function.arguments.slice(0, 120)));
+        let args = {};
+        try {
+          args = JSON.parse(c.function.arguments);
+        } catch {
+          args = c.function.arguments;
+        }
+        log.appendChild(el("tool", "⚙ " + describeTool(c.function.name, args)));
       }
     } else if (m.role === "tool") {
-      log.appendChild(el("tool", (m.name ?? "tool") + " → " + String(m.content ?? "").slice(0, 200)));
+      const d = document.createElement("details");
+      d.className = "tool";
+      const s = document.createElement("summary");
+      s.textContent = (m.name ?? "tool") + " →";
+      d.appendChild(s);
+      const body = el("", String(m.content ?? ""));
+      d.appendChild(body);
+      log.appendChild(d);
     }
   }
   log.scrollTop = log.scrollHeight;
@@ -74,6 +145,7 @@ async function chat() {
   render();
   busy = true;
   send.disabled = true;
+  clear.disabled = true;
   try {
     const r = await fetch("/chat", {
       method: "POST",
@@ -89,10 +161,17 @@ async function chat() {
   }
   busy = false;
   send.disabled = false;
+  clear.disabled = false;
   render();
 }
 
 send.onclick = chat;
+clear.onclick = () => {
+  if (busy) return;
+  messages = [];
+  save();
+  render();
+};
 input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
