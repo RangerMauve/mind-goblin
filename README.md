@@ -23,6 +23,7 @@ Your friendly internet enabled assistant.
 - **Voice Input**: Speak to the goblin hands-free via microphone. Uses Silero VAD + Moonshine Tiny (int8) for offline speech-to-text
 - **Skills**: Loadable instruction packs (`SKILL.md`) for specific tasks. Discovered across bundled, XDG, and project directories. Load/unload via the `skill`/`unskill` tools or `/skill`/`/unskill` commands
 - **Context Warning**: Automatically detects when context usage exceeds 70% of the model's context window (queried from llama-server's `/props` endpoint) and nudges the LLM to use the `prune` tool to free space
+- **Web UI**: Browser-based chat interface with no build step, plus a static app hosting feature (`/apps`)
 
 ## Built-in Commands
 
@@ -133,6 +134,17 @@ On first run, it downloads the Silero VAD and Moonshine Tiny English (int8) spee
 #### `mind-goblin sessions`
 
 List the names of all sessions for the current working directory. Sessions in subdirectories are excluded. Prints one name per line, or `No sessions found.` if there are none.
+
+#### `mind-goblin web [port]`
+
+Start the web server (default port 6463). Serves the browser-based chat UI at `/` and hosts static apps at `/apps`.
+
+- `[port]`: Port to listen on (default: 6463).
+- `--host <host>`: Host to bind (default: `0.0.0.0`).
+
+**Chat UI (`/`)**: The browser holds the full conversation in `localStorage` and sends the entire message history with each request. The server is stateless — each `POST /chat` call cranks the goblin and returns the updated history. The goblin runs with skills enabled and no memory file.
+
+**Apps (`/apps`)**: Self-contained HTML pages served from `src/web/apps/`. Drop a single `.html` file in that directory and it's accessible at `/apps/<name>` (with or without the `.html` extension). A directory listing page at `/apps` links to all available apps. Apps can use any browser APIs (localStorage, canvas, WebSockets, etc.) — they're static files with no build step.
 
 ## Configuration
 
