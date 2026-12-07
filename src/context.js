@@ -94,4 +94,12 @@ export class Context {
   push(...messages) {
     this.#messages.push(...messages);
   }
+
+  /**
+   * Replace the entire conversation history with the given messages.
+   * @param {Message[]} messages
+   */
+  replaceMessages(messages) {
+    this.#messages = messages;
+  }
 }

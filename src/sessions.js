@@ -43,6 +43,25 @@ export class Session {
   }
 
   /**
+   * List session names stored for a specific working directory.
+   * @param {string} cwd
+   * @returns {Promise<string[]>}
+   */
+  async siblingsFrom(cwd) {
+    return this.#parent.list(cwd);
+  }
+
+  /**
+   * Load the messages of a named session stored for a specific working directory.
+   * @param {string} cwd
+   * @param {string} name Session name (not the full slug)
+   * @returns {Promise<import('./index.js').Message[]>}
+   */
+  async loadFrom(cwd, name) {
+    return this.#parent.load(this.#parent.slug(name, cwd));
+  }
+
+  /**
    * @param {import('./index.js').Message[]} messages
    */
   async save(messages) {
@@ -69,12 +88,11 @@ export class Sessions {
   }
 
   /**
-   * @param {string} [session] Session name to add to current folder
+   * @param {string} [session] Session name to add to the folder
+   * @param {string} [cwd] Working directory to key the slug by (default: process.cwd())
    */
-  slug(session = "default") {
-    return (
-      process.cwd().replaceAll(path.sep, SESSION_SEP) + SESSION_SEP + session
-    );
+  slug(session = "default", cwd = process.cwd()) {
+    return cwd.replaceAll(path.sep, SESSION_SEP) + SESSION_SEP + session;
   }
 
   /**
@@ -139,11 +157,12 @@ export class Sessions {
   }
 
   /**
-   * List session names for the current working directory.
+   * List session names for a working directory.
+   * @param {string} [cwd] Working directory to list (default: process.cwd())
    * @returns {Promise<string[]>} Sorted list of session names
    */
-  async list() {
-    const dirPrefix = process.cwd().replaceAll(path.sep, SESSION_SEP);
+  async list(cwd = process.cwd()) {
+    const dirPrefix = cwd.replaceAll(path.sep, SESSION_SEP);
     const suffix = ".session.json";
     let files;
     try {
