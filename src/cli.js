@@ -125,8 +125,8 @@ program
   .option("--session <name>", "Resume or start a named session", "default")
   .option("--clear", "Clear the session before starting")
   .option(
-    "--thinking-history",
-    "Preserve thinking history. Increases context size but speeds up inference from better caching",
+    "--no-thinking-history",
+    "Don't preserve thinking history. Saves context size at the cost of slower inference",
   )
   .action(async (opts) => {
     const { repl } = await import("./repl.js");
@@ -148,6 +148,17 @@ program
   .action(async (opts) => {
     const { listen } = await import("./listen.js");
     await listen(buildOptions(opts));
+  });
+
+program
+  .command("web [port]")
+  .description("Serve the web interface (browser UI)")
+  .action(async (port, opts) => {
+    const { startWebServer } = await import("./web/server.js");
+    await startWebServer({
+      port: Number(port) || 6463,
+      goblinOptions: buildOptions(opts),
+    });
   });
 
 program

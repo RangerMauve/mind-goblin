@@ -80,6 +80,7 @@ export class Goblin {
    * @param {boolean} [options.agentsMd] When true (default), load AGENTS.md into the system prompt.
    * @param {string | null} [options.memoryFile] Path to the persistent memory file. Pass null (default) to disable.
    * @param {Skills | null} [options.skills] Discovered skills index, listed in the system prompt. Pass null (default) to disable.
+   * @param {string | null} [options.extraSystemPrompt] Additional text appended to the system prompt. Pass null (default) to disable.
    * @param {Config} [options.config] Resolved model config for API calls. Defaults to the global conf.
    * @param {typeof globalThis.fetch | null} [options.fetch] Fetch implementation for API calls. Defaults to globalThis.fetch.
    */
@@ -88,11 +89,12 @@ export class Goblin {
     maxIterations = -1,
     debug = false,
     forkDepth = 0,
-    thinkingHistory = false,
+    thinkingHistory = true,
     readonly = false,
     agentsMd = true,
     memoryFile = null,
     skills = null,
+    extraSystemPrompt = null,
     config = conf,
     fetch = null,
   }) {
@@ -110,6 +112,7 @@ export class Goblin {
     this.agentsMd = agentsMd;
     this.memoryFile = memoryFile;
     this.skills = skills;
+    this.extraSystemPrompt = extraSystemPrompt;
     /** @type {Config} */
     this.config = config;
     /** @type {typeof globalThis.fetch} */
@@ -125,6 +128,7 @@ export class Goblin {
    * @param {boolean} [options.agentsMd] Override agentsMd for the sub-agent
    * @param {string | null} [options.memoryFile] Override memoryFile for the sub-agent
    * @param {Skills | null} [options.skills] Override skills for the sub-agent
+   * @param {string | null} [options.extraSystemPrompt] Override extra system prompt for the sub-agent
    * @param {Config} [options.config] Override config for the sub-agent
    * @param {typeof globalThis.fetch | null} [options.fetch] Override fetch for the sub-agent
    */
@@ -135,6 +139,7 @@ export class Goblin {
     agentsMd,
     memoryFile,
     skills,
+    extraSystemPrompt,
     config,
     fetch,
   }) {
@@ -149,6 +154,7 @@ export class Goblin {
       agentsMd: agentsMd ?? this.agentsMd,
       memoryFile: memoryFile ?? this.memoryFile,
       skills: skills ?? this.skills,
+      extraSystemPrompt: extraSystemPrompt ?? this.extraSystemPrompt,
       config: config ?? this.config,
       fetch: fetch ?? this.fetch,
     });
@@ -186,7 +192,13 @@ ${rows.join("\n")}
 `;
       }
     }
-    return DEFAULT_SYSTEM + agentsMd + skillsSection + memorySection;
+    return (
+      DEFAULT_SYSTEM +
+      agentsMd +
+      skillsSection +
+      memorySection +
+      (this.extraSystemPrompt ?? "")
+    );
   }
 
   /**

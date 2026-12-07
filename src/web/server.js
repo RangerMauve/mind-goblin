@@ -1,0 +1,182 @@
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { Goblin } from "../index.js";
+import { Skills } from "../skills.js";
+import { check } from "../tools/shell_command.js";
+import { isWithinRoot } from "../progress-logging.js";
+import { Context } from "../context.js";
+
+/** @import { Config } from "../utils.js" */
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const INDEX_HTML = path.join(here, "index.html");
+
+/**
+ * Build the extra system prompt for a web session.
+ * @param {boolean} readonly Whether the goblin runs readonly
+ * @returns {string}
+ */
+export function webSystemPrompt(readonly) {
+  return `
+## Web Session
+You are running in a web browser session. The UI is the static page at ${INDEX_HTML}, served at / by the mind-goblin web server.
+- The server is stateless: the browser holds the conversation and sends the full message history with every request.
+- You are only meant to modify mind-goblin itself. ${
+    readonly
+      ? `The UI file is read-only in this session; you can read ${INDEX_HTML} but not modify it.`
+      : `If the user asks to change the interface, edit ${INDEX_HTML} with the write_file or edit_file tools; the user can reload the page to see the change.`
+  }
+`;
+}
+
+/**
+ * Build the onbeforetool guard for a web session. Safe operations are
+ * auto-approved; anything else is blocked by throwing, which crank records
+ * as a tool error the model can react to.
+ * @returns {(name: string, args: {command?: string, path?: string, [key: string]: any}) => Promise<void>}
+ */
+export function makeGuard() {
+  const root = process.cwd();
+  return async function onbeforetool(name, args) {
+    if (name === "shell_command" && args.command && check(args.command)) {
+      throw new Error(
+        `blocked: shell command requires confirmation and is not allowed in this session: ${args.command}`,
+      );
+    }
+    if (
+      (name === "write_file" || name === "edit_file") &&
+      !isWithinRoot(args.path ?? "", root)
+    ) {
+      throw new Error(
+        `blocked: ${name} is only allowed within the working directory (${root})`,
+      );
+    }
+  };
+}
+
+/**
+ * Read the full request body as a utf8 string.
+ * @param {import("node:http").IncomingMessage} req
+ * @returns {Promise<string>}
+ */
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    /** @type {Buffer[]} */
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+/**
+ * Handle a single request.
+ * @param {import("node:http").IncomingMessage} req
+ * @param {import("node:http").ServerResponse} res
+ * @param {Goblin} goblin
+ * @param {AbortController} ac Abort on client disconnect
+ */
+async function handle(req, res, goblin, ac) {
+  try {
+    if (
+      req.method === "GET" &&
+      (req.url === "/" || req.url === "/index.html")
+    ) {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(await readFile(INDEX_HTML, "utf8"));
+      return;
+    }
+    if (req.method === "POST" && req.url === "/chat") {
+      const body = JSON.parse(await readBody(req));
+      if (!Array.isArray(body.messages)) {
+        throw Object.assign(new Error("messages must be an array"), {
+          status: 400,
+        });
+      }
+      // thinkingHistory is on, so crank mutates this array in place with the
+      // full post-crank history (system prompt, tool calls, final response).
+      const messages = body.messages;
+      await goblin.crank(messages, {
+        context: new Context(goblin, null),
+        signal: ac.signal,
+        onbeforetool: makeGuard(),
+      });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ messages }));
+      return;
+    }
+    res.writeHead(404, { "content-type": "text/plain" });
+    res.end("not found");
+  } catch (e) {
+    if (res.writableEnded) return;
+    const aborted = e?.name === "AbortError" || ac.signal.aborted;
+    res.writeHead(aborted ? 499 : (e.status ?? 500), {
+      "content-type": "application/json",
+    });
+    res.end(JSON.stringify({ error: e.message }));
+  }
+}
+
+/**
+ * @typedef {object} WebServerOptions
+ * @property {Goblin} [goblin] Pre-built goblin (e.g. for tests). When omitted, one is built with the default skills, no memory file, and the web session system prompt.
+ * @property {number} [port] Port to listen on. Default 6463 ("MIND" on the dialpad). Pass 0 for an ephemeral port.
+ * @property {string} [host] Host to bind. Default 0.0.0.0 (local network).
+ * @property {Record<string, any>} [goblinOptions] Extra Goblin constructor options (config, readonly, fetch, ...) used when building the default goblin.
+ */
+
+/**
+ * Start the web interface server. Serves index.html at / and accepts
+ * POST /chat with { messages } to crank a persistent goblin instance,
+ * responding with the full post-crank { messages }.
+ * @param {WebServerOptions} [options]
+ * @returns {Promise<{server: import("node:http").Server, port: number}>}
+ */
+export async function startWebServer(
+  {
+    goblin,
+    port = 6463,
+    host = "0.0.0.0",
+    goblinOptions = {},
+  } = /** @type {WebServerOptions} */ ({}),
+) {
+  const gb =
+    goblin ??
+    (await Goblin.fromOptions({
+      skills: await Skills.default(),
+      memoryFile: null,
+      thinkingHistory: true,
+      extraSystemPrompt: webSystemPrompt(goblinOptions.readonly ?? false),
+      ...goblinOptions,
+    }));
+
+  const server = http.createServer((req, res) => {
+    const ac = new AbortController();
+    res.on("close", () => {
+      if (!res.writableEnded) ac.abort();
+    });
+    void handle(req, res, gb, ac);
+  });
+
+  await /** @type {Promise<void>} */ (
+    new Promise((resolve, reject) => {
+      /** @param {Error} e @returns {void} */
+      const onError = (e) => reject(e);
+      server.once("error", onError);
+      server.listen(port, host);
+      server.once("listening", () => {
+        server.removeListener("error", onError);
+        resolve();
+      });
+    })
+  );
+  const addr = server.address();
+  if (!addr || typeof addr === "string") {
+    throw new Error("failed to determine server address");
+  }
+  const actualPort = addr.port;
+
+  return { server, port: actualPort };
+}

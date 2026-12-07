@@ -19,6 +19,7 @@ A local-first AI assistant CLI. It runs an agentic loop (tool-calling chat) agai
 | Run the REPL     | `node src/cli.js chat`                              |
 | One-shot query   | `node src/cli.js think "prompt"`                    |
 | Transform a file | `node src/cli.js transform "prompt" file.js`        |
+| Serve the web UI | `node src/cli.js web [port]` (default 6463)         |
 
 ## Workflow
 
@@ -49,6 +50,9 @@ src/
   progress-logging.js  Progress display utilities
   completor.js      Tab-completion glue
   confirm.js        Confirmation prompts
+src/web/
+  server.js         node:http server: GET / (index.html), POST /chat (crank)
+  index.html        Minimal browser UI; owns conversation state in localStorage
 .agents/skills/
   making-tools/SKILL.md    Agent Skill: how to write a new tool
   adding-commands/SKILL.md Agent Skill: how to write a new command
@@ -114,6 +118,14 @@ The `Context` class is the shared session state passed to tools and commands. It
 - `Goblin` takes a `skills` option (default `null` = off). When set, `makeSystemPrompt()` (assembles DEFAULT_SYSTEM + AGENTS.md + skills catalog + memory) lists name + description — **no paths**.
 - Loading/unloading is message-based: `Skills.loadInto(name, messages)` appends a simulated `read` tool call with a `skill_`-prefixed id (raw file content), `findActive(messages)` returns a `Set` of loaded names, `unloadFrom(name, messages)` removes them. State lives in the messages, so it survives session resume.
 - Both the model and the user can drive it: `skill`/`unskill` tools (take a name, dedupe on load, readonly-safe) and `/skill`/`/unskill` commands (same dedupe).
+
+### Web (`src/web/server.js`)
+
+- `startWebServer({ goblin, port = 6463, host = "0.0.0.0", goblinOptions })` — `node:http`, no deps. The `web` CLI command passes `buildOptions()` as `goblinOptions`; tests pass a pre-built `goblin`.
+- **Stateless by design.** `POST /chat` takes `{ messages }` (the full history, owned by index.html's localStorage) and returns `{ messages }` with the full post-crank history (system prompt, tool calls, final response) for inference caching. The goblin is a persistent instance but holds no conversation state; the browser is the source of truth.
+- The default goblin runs with `thinkingHistory: true` (so crank mutates the request's array in place), the default `Skills.default()`, `memoryFile: null`, and an `extraSystemPrompt` (a `Goblin` constructor option, nullable) telling it it's in a web session and where `index.html` lives.
+- Safety is enforced by an `onbeforetool` guard (`makeGuard()`), not progress-logging: shell commands failing `shell_command.check()` and write/edit paths outside cwd are rejected (thrown → recorded as a tool error the model sees). No confirm prompts exist in web mode.
+- Cancellation is tied to the HTTP request (`res` `close` → abort). No timeouts, no auth — intended for trusted local networks.
 
 ### Config
 
@@ -211,5 +223,6 @@ The logo lives in `logo.svg` (source of truth). To update it:
 - `Goblin.crank()` mutates the `history` array in place (appends messages). `query()` wraps this for the common single-prompt case.
 - **Context warning.** `Goblin.crank()` lazily fetches the context window via `fetchContextWindow()`. If `prompt_tokens / contextWindow >= 0.7` on any turn, a one-time system message is injected into the working messages (not `history`) nudging the LLM to use the `prune` tool. Disabled when `contextWindow` is `-1`. `crank` also accepts an `oncontextwarning(pct)` callback fired once at the same moment; `makeProgressLogging` provides one that prints a warn line.
 - `fork()` increments `forkDepth` — sub-agents one level deep, and so on.
+- **`shell_command.check()` polarity is inverted.** It returns `true` when a command is **not** safe to run without confirmation (i.e. should be blocked). Don't read the name as "is this allowed".
 - **Interjection.** `Goblin.crank` accepts an `onInterjection: () => string` option, checked after the first chat and before each subsequent chat (via the `checkInterjection(pending)` helper inside `crank`; `pending` is the assistant message not yet recorded). A non-empty return records the pending message + the interjection as a USER message in the working messages (they are not persisted to history), and the caller runs a fresh chat round (via the shared `runChat()` helper) before continuing the loop. The REPL captures lines typed mid-crank via readline `line` events (listener attached only during the crank), appends multiple lines into one interjection, and feeds them through `REPLContext.setInterject()`.
 - `shell_command.js` has a large allowlist for readonly mode. Commands with shell metacharacters (`|`, `;`, `&`, `${`) or redirection force confirmation even when individual parts are allowed. Prefix (transparent) commands — `timeout`, `time`, `nice`, `nohup`, `xargs` — are unwrapped via the `PREFIX_COMMANDS` registry to their innermost command before the allowlist/find-action checks, so a wrapper can't mask a dangerous command (e.g. `timeout 10 find . -delete`). Add a new transparent wrapper there (one `extract` entry) — not in the allowlist.
