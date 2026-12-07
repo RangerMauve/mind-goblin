@@ -107,7 +107,7 @@ Have a conversation via the TUI.
 - `--show-thinking`: Output thinking blocks to STDOUT.
 - `--session <name>`: Resume or start a named session (Default: 'default').
 - `--clear`: Clear the session before starting.
-- `--thinking-history`: Preserve thinking history. Increases context size but speeds up inference from better caching.
+- `--no-thinking-history`: Don't preserve thinking history. Saves context size at the cost of slower inference. (Thinking history is preserved by default.)
 
 See [Built-in Commands](#built-in-commands) for REPL commands like `!`, `/compact`, `/tail`, `/help`, `/clear`, `/fork`, `/retry`, `/skill`, and more.
 
