@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Goblin } from "../index.js";
 import { Skills } from "../skills.js";
+import { Tools } from "../tools.js";
 import { check } from "../tools/shell_command.js";
 import { isWithinRoot } from "../progress-logging.js";
 import { Context } from "../context.js";
@@ -192,6 +193,26 @@ ${links}
 }
 
 /**
+ * Build the default web goblin: the standard tool set plus the web-only
+ * `reload` tool, no memory file, and the web session system prompt. `reload`
+ * is deliberately not part of `Tools.default()` so it only exists here.
+ * @param {Record<string, any>} [goblinOptions] Extra Goblin constructor options.
+ * @returns {Promise<Goblin>}
+ */
+export async function buildWebGoblin(goblinOptions = {}) {
+  const tools = await Tools.default();
+  await tools.loadTool("reload");
+  return Goblin.fromOptions({
+    skills: await Skills.default(),
+    memoryFile: null,
+    thinkingHistory: true,
+    extraSystemPrompt: webSystemPrompt(goblinOptions.readonly ?? false),
+    ...goblinOptions,
+    tools,
+  });
+}
+
+/**
  * @typedef {object} WebServerOptions
  * @property {Goblin} [goblin] Pre-built goblin (e.g. for tests). When omitted, one is built with the default skills, no memory file, and the web session system prompt.
  * @property {number} [port] Port to listen on. Default 6463 ("MIND" on the dialpad). Pass 0 for an ephemeral port.
@@ -214,20 +235,28 @@ export async function startWebServer(
     goblinOptions = {},
   } = /** @type {WebServerOptions} */ ({}),
 ) {
-  const gb =
-    goblin ??
-    (await Goblin.fromOptions({
-      skills: await Skills.default(),
-      memoryFile: null,
-      thinkingHistory: true,
-      extraSystemPrompt: webSystemPrompt(goblinOptions.readonly ?? false),
-      ...goblinOptions,
-    }));
+  const gb = goblin ?? (await buildWebGoblin(goblinOptions));
+
+  // Reload hook: the `reload` tool sets this; when the response for that
+  // request finishes we tear the server down and exit cleanly, so the client
+  // still gets the assistant's final message. An external process manager
+  // (e.g. a systemd unit with Restart=) brings the server back.
+  let restartPending = false;
+  const webGoblin = /** @type {Goblin & { reload?: () => void }} */ (gb);
+  webGoblin.reload = () => {
+    restartPending = true;
+  };
 
   const server = http.createServer((req, res) => {
     const ac = new AbortController();
     res.on("close", () => {
       if (!res.writableEnded) ac.abort();
+    });
+    res.on("finish", () => {
+      if (!restartPending) return;
+      restartPending = false;
+      server.close(() => process.exit(0));
+      server.closeAllConnections?.();
     });
     void handle(req, res, gb, ac);
   });
