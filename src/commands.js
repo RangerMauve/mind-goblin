@@ -19,6 +19,7 @@ export class Commands {
       commands.load("skill"),
       commands.load("unskill"),
       commands.load("help"),
+      commands.load("quit"),
     ]);
     return commands;
   }
