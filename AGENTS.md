@@ -184,6 +184,7 @@ Rules:
   - `fix: proper formatting for confirm string`
   - `chore: format tests`
 - Don't prefix with "WIP" or "update" — commit in logical units.
+- **Confirm with the user before committing.** Show the final diff (or a summary of changes) and get explicit approval before running `git commit`. Never commit without the user's go-ahead.
 
 ## Keeping AGENTS.md Current
 
