@@ -20,6 +20,7 @@ A local-first AI assistant CLI. It runs an agentic loop (tool-calling chat) agai
 | One-shot query   | `node src/cli.js think "prompt"`                    |
 | Transform a file | `node src/cli.js transform "prompt" file.js`        |
 | Serve the web UI | `node src/cli.js web [port]` (default 6463)         |
+| Shell completions | `node src/cli.js completion bash\|zsh\|fish`         |
 
 ## Workflow
 
@@ -48,7 +49,8 @@ src/
   listen.js         Voice input mode (sherpa-onnx)
   ansi.js           Terminal helpers (bell, colors)
   progress-logging.js  Progress display utilities
-  completor.js      Tab-completion glue
+  completer.js      REPL tab-completion glue
+  completion.js     Shell tab completion (script generation + completeLine)
   confirm.js        Confirmation prompts
 src/web/
   server.js         node:http server: GET / (index.html), POST /chat (crank)
@@ -126,6 +128,12 @@ The `Context` class is the shared session state passed to tools and commands. It
 - The default goblin runs with `thinkingHistory: true` (so crank mutates the request's array in place), the default `Skills.default()`, `memoryFile: null`, and an `extraSystemPrompt` (a `Goblin` constructor option, nullable) telling it it's in a web session and where `index.html` lives.
 - Safety is enforced by an `onbeforetool` guard (`makeGuard()`), not progress-logging: shell commands failing `shell_command.check()` and write/edit paths outside cwd are rejected (thrown → recorded as a tool error the model sees). No confirm prompts exist in web mode. `check()`/`isAllowed()` accept an optional second arg `extraCommands` — additional allowlist entries with the same prefix semantics — so callers can extend the list at runtime; the web guard uses this to auto-allow `git commit`/`git add`/`git rm` (hardcoded `WEB_SHELL_ALLOWLIST` in `server.js`).
 - Cancellation is tied to the HTTP request (`res` `close` → abort). No timeouts, no auth — intended for trusted local networks.
+
+### Shell Completion
+
+- `completion <shell>` prints a bash/zsh/fish script; the scripts re-invoke the CLI via the hidden `__complete [line]` command (passed after `--` so lines starting with `--` parse as data). All completion logic is in `completeLine(program, line, providers)` (`src/completion.js`) — test it directly, no shell needed.
+- Dynamic values come from the `completionProviders` map in `cli.js`, keyed by option `attributeName()` (`session`, `model`) for option values and by command path (`"sessions delete"`) for positional args.
+- Generated scripts call the binary by `program.name()` (`mind-goblin`) — they assume it is on PATH.
 
 ### Config
 

@@ -8,6 +8,12 @@ import { Goblin } from "./index.js";
 import speakTool from "./tools/speak.js";
 import { conf, resolveModel, sessionFolder } from "./utils.js";
 import { Sessions } from "./sessions.js";
+import {
+  bashScript,
+  completeLine,
+  fishScript,
+  zshScript,
+} from "./completion.js";
 
 /** @import {Config} from "./utils.js" */
 
@@ -187,6 +193,47 @@ program
     }
     console.log(`Deleted session "${name}".`);
   });
+
+program
+  .command("completion <shell>")
+  .description("Print a shell completion script (bash, zsh, or fish)")
+  .action(
+    /** @param {string} shell */
+    (shell) => {
+      /** @type {Record<string, (p: import("commander").Command) => string>} */
+      const scripts = { bash: bashScript, zsh: zshScript, fish: fishScript };
+      const script = scripts[shell];
+      if (!script) {
+        console.error(
+          `Unknown shell "${shell}". Use: ${Object.keys(scripts).join(", ")}`,
+        );
+        process.exitCode = 1;
+        return;
+      }
+      process.stdout.write(script(program));
+    },
+  );
+
+// Hidden command invoked by the shell completion scripts above.
+program.command("__complete [line]", { hidden: true }).action(async (line) => {
+  const out = await completeLine(program, line ?? "", completionProviders);
+  if (out.length) process.stdout.write(out.join("\n") + "\n");
+});
+
+/**
+ * Dynamic value providers for completion, keyed by option attribute name
+ * and command path respectively.
+ * @type {import("./completion.js").CompletionProviders}
+ */
+const completionProviders = {
+  options: {
+    session: async () => await new Sessions(sessionFolder).list(),
+    model: () => Object.keys(conf.models ?? {}),
+  },
+  args: {
+    "sessions delete": async () => await new Sessions(sessionFolder).list(),
+  },
+};
 
 await program.parseAsync(process.argv);
 
