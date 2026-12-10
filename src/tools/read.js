@@ -31,7 +31,7 @@ const IMAGE_MIME = {
  * Reads text content from a file, returns base64 image data for image files, or lists directory contents.
  * @param {object} parameters
  * @param {string} parameters.path - The absolute or relative path to the file or directory
- * @returns {Promise<{content:string}|{contents:string[]}|{image:{data:string,mime:string}}>}
+ * @returns {Promise<string|{contents:string[]}|{image:{data:string,mime:string}}>}
  */
 export default async function read({ path: filePath }) {
   const stats = await fs.stat(filePath);
@@ -46,6 +46,5 @@ export default async function read({ path: filePath }) {
     return { image: { data: buffer.toString("base64"), mime } };
   }
 
-  const content = await fs.readFile(filePath, "utf8");
-  return { content };
+  return await fs.readFile(filePath, "utf8");
 }

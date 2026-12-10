@@ -16,8 +16,8 @@ const logoPath = resolve(import.meta.dirname, "../logo.png");
  * @returns {string}
  */
 function fileContent(r) {
-  assert.ok("content" in r, "expected file result, got directory listing");
-  return r.content;
+  assert.equal(typeof r, "string", "expected file result, got non-string");
+  return /** @type {string} */ (r);
 }
 
 /**
@@ -25,7 +25,10 @@ function fileContent(r) {
  * @returns {string[]}
  */
 function dirContents(r) {
-  assert.ok("contents" in r, "expected directory result, got file content");
+  assert.ok(
+    typeof r === "object" && "contents" in r,
+    "expected directory result, got file content",
+  );
   return r.contents;
 }
 
@@ -35,8 +38,8 @@ function dirContents(r) {
  */
 function imageData(r) {
   assert.ok(
-    "image" in r,
-    `expected image result, got ${JSON.stringify(Object.keys(r))}`,
+    typeof r === "object" && "image" in r,
+    `expected image result, got ${JSON.stringify(r)}`,
   );
   return r.image;
 }
@@ -60,7 +63,6 @@ test("read handles empty file", async () => {
   writeFileSync(testFile, "");
 
   const result = await read({ path: testFile });
-  assert.ok("content" in result);
   assert.strictEqual(fileContent(result), "");
 });
 
@@ -103,7 +105,7 @@ test("read lists a directory", async () => {
   const result = await read({ path: dir });
   const contents = dirContents(result);
   assert.ok(Array.isArray(contents));
-  assert.ok(!("content" in result));
+  assert.equal(typeof result, "object");
   assert.deepEqual(contents.sort(), ["a.txt", "b.txt"]);
 });
 
@@ -125,7 +127,6 @@ test("read returns image data for a PNG file", async () => {
   const { data, mime } = imageData(result);
   assert.strictEqual(mime, "image/png");
   assert.ok(data.length > 0);
-  assert.ok(!("content" in result));
 });
 
 test("read returns image data for a JPEG file", async () => {
@@ -136,7 +137,6 @@ test("read returns image data for a JPEG file", async () => {
   const { data, mime } = imageData(result);
   assert.strictEqual(mime, "image/jpeg");
   assert.ok(data.length > 0);
-  assert.ok(!("content" in result));
 });
 
 test("read treats SVG as text, not image", async () => {
@@ -144,8 +144,7 @@ test("read treats SVG as text, not image", async () => {
   writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg"/>');
 
   const result = await read({ path: svg });
-  assert.ok("content" in result);
-  assert.ok(!("image" in result));
+  assert.equal(typeof result, "string");
 });
 
 test("read handles uppercase image extension", async () => {

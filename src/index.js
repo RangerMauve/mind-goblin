@@ -348,7 +348,12 @@ ${rows.join("\n")}
             } else {
               addMessage({
                 role: TOOL,
-                content: JSON.stringify(toolContent),
+                // Strings pass through raw (matching the skill load shape);
+                // everything else is JSON-serialized.
+                content:
+                  typeof toolContent === "string"
+                    ? toolContent
+                    : JSON.stringify(toolContent),
                 name,
                 tool_call_id: call.id,
               });
