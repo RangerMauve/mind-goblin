@@ -38,6 +38,23 @@ test("loadAgentsMd prefers AGENTS.md over CLAUDE.md when both exist", async (t) 
   assert.equal(content, "# Agents");
 });
 
+test("loadAgentsMd falls back to DEVELOPMENT.md when no other files exist", async (t) => {
+  const dir = await makeTempDir(t);
+  await writeFile(join(dir, "DEVELOPMENT.md"), "# Development instructions");
+
+  const content = await loadAgentsMd(dir);
+  assert.equal(content, "# Development instructions");
+});
+
+test("loadAgentsMd prefers AGENTS.md over DEVELOPMENT.md when both exist", async (t) => {
+  const dir = await makeTempDir(t);
+  await writeFile(join(dir, "AGENTS.md"), "# Agents");
+  await writeFile(join(dir, "DEVELOPMENT.md"), "# Development");
+
+  const content = await loadAgentsMd(dir);
+  assert.equal(content, "# Agents");
+});
+
 test("loadAgentsMd returns empty string when no agent files exist", async (t) => {
   const dir = await makeTempDir(t);
 

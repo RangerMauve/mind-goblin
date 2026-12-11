@@ -210,6 +210,7 @@ const AGENTS_FILES = [
   "QWEN.md",
   "GEMINI.md",
   ".cursorrules",
+  "DEVELOPMENT.md",
 ];
 
 /**
