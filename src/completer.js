@@ -6,6 +6,16 @@ import fs from "node:fs/promises";
 /** @import { REPLContext } from "./repl.js" */
 
 /**
+ * Complete session names for a command that takes a session argument.
+ * @param {string} prefix
+ * @param {REPLContext} context
+ * @returns {Promise<string[]>}
+ */
+export async function completeSessions(prefix, context) {
+  return (await context.sessions()).filter((s) => s.startsWith(prefix));
+}
+
+/**
  * @param {Commands} commands
  * @param {REPLContext} context
  */

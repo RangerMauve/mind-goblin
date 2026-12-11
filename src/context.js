@@ -63,6 +63,20 @@ export class Context {
   }
 
   /**
+   * Switch to a different session without copying data. The current history
+   * is saved first; the target's stored history is loaded (empty if new).
+   * @param {string} name
+   * @returns {Promise<string>}
+   */
+  async switchSession(name) {
+    if (!this.#session) throw new Error("No session attached.");
+    await this.save();
+    this.#session = this.#session.fork(name);
+    this.#messages = await this.#session.load();
+    return name;
+  }
+
+  /**
    * Run a full agentic turn.
    * @param {AbortSignal} [signal]
    * @param {object} [options]

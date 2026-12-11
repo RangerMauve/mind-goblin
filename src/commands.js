@@ -15,6 +15,7 @@ export class Commands {
       commands.load("retry"),
       commands.load("resume"),
       commands.load("fork"),
+      commands.load("session"),
       commands.load("pull-session"),
       commands.load("skill"),
       commands.load("unskill"),

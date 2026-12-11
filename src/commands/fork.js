@@ -1,3 +1,5 @@
+import { completeSessions } from "../completer.js";
+
 /** @import {REPLContext} from "../repl.js" */
 
 export const name = "/fork";
@@ -8,10 +10,7 @@ export const description =
  * @param {string} prefix
  * @param {REPLContext} context
  */
-export async function complete(prefix, context) {
-  const sessions = await context.sessions();
-  return sessions.filter((s) => s.startsWith(prefix));
-}
+export const complete = completeSessions;
 
 /**
  * @param {string} line
