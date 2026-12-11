@@ -207,6 +207,7 @@ ${rows.join("\n")}
    * @param {object} [options]
    * @param {import("./context.js").Context} [options.context] Session context passed to tools
    * @param {(message: string) => void|Promise<void>} [options.onprogress] Optional callback for progress on the task
+   * @param {(message: Message) => void|Promise<void>} [options.onmessage] Optional callback fired after each message is pushed to the history
    * @param {(name:string, args: object) => void|Promise<void>} [options.onbeforetool] Optional callback before each tool call. Throw to cancel the tool.
    * @param {(message: string) => void|Promise<void>} [options.onthinking] Optional callback for intermediate thinking steps
    * @param {(pct: number) => void|Promise<void>} [options.oncontextwarning] Optional callback fired once when context usage exceeds the warning threshold
@@ -220,6 +221,7 @@ ${rows.join("\n")}
     {
       context,
       onprogress,
+      onmessage,
       onbeforetool,
       onthinking,
       oncontextwarning,
@@ -233,10 +235,13 @@ ${rows.join("\n")}
 
     // Add in system prompt if it isn't set
     if (!messages[0] || messages[0].role !== SYSTEM) {
-      messages.unshift({
+      /** @type {Message} */
+      const system = {
         role: SYSTEM,
         content: await this.makeSystemPrompt(),
-      });
+      };
+      messages.unshift(system);
+      if (onmessage) onmessage(system);
     }
 
     const tools = this.tools.genDescriptions();
@@ -272,6 +277,7 @@ ${rows.join("\n")}
       /** @param {Message} message */
       const addMessage = (message) => {
         messages.push(message);
+        if (onmessage) onmessage(message);
       };
 
       /**
@@ -377,6 +383,7 @@ ${rows.join("\n")}
       }
 
       history.push(result);
+      if (onmessage) onmessage(result);
 
       return result;
     } catch (e) {
@@ -403,6 +410,7 @@ ${rows.join("\n")}
       const result = await this.crank(messages, {
         context,
         onprogress,
+        onmessage,
         onbeforetool,
         onthinking,
         oncontextwarning,
@@ -411,7 +419,10 @@ ${rows.join("\n")}
       });
       // The recursive crank pushed the result into `messages`; only mirror
       // it into the original history if that's a different array.
-      if (messages !== history) history.push(result);
+      if (messages !== history) {
+        history.push(result);
+        if (onmessage) onmessage(result);
+      }
       return result;
     }
   }

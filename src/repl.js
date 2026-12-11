@@ -39,7 +39,7 @@ export class REPLContext extends Context {
   /** @type {Skills} */
   #skills;
 
-  /** @type {ReturnType<typeof makeProgressLogging> & {listenForCancel?: () => CancelResource?}} */
+  /** @type {ReturnType<typeof makeProgressLogging> & {listenForCancel?: () => CancelResource?; onmessage?: (message: Message) => void}} */
   #crankOptions;
 
   /** @type {{fn: ((prompt: string) => Promise<void>) | null}} */
@@ -82,6 +82,8 @@ export class REPLContext extends Context {
         allowAll,
         logger,
       }),
+      onmessage: () =>
+        this.save().catch((e) => this.logger.warn(`Save failed: ${e.message}`)),
       ...(listenForCancel && { listenForCancel }),
     };
   }
