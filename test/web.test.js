@@ -67,6 +67,25 @@ async function makeGoblin(fetchMock, opts = {}) {
   });
 }
 
+/**
+ * Read an NDJSON /chat response and split it into streamed message events and
+ * the terminal done event.
+ * @param {Response} r
+ * @returns {Promise<{events: {type: string, message?: Message, messages?: Message[]}[], done: {messages: Message[]}|null}>}
+ */
+async function readChatStream(r) {
+  const text = await r.text();
+  /** @type {{type: string, message?: Message, messages?: Message[]}[]} */
+  const events = [];
+  let done = null;
+  for (const line of text.trim().split("\n")) {
+    const evt = JSON.parse(line);
+    if (evt.type === "done") done = /** @type {{messages: Message[]}} */ (evt);
+    else events.push(evt);
+  }
+  return { events, done };
+}
+
 /** @param {string} [content] @returns {Response} */
 const doneResponse = (content = "done") =>
   jsonResponse({
@@ -177,7 +196,10 @@ test("POST /chat returns the full post-crank messages", async (t) => {
     }),
   });
   assert.equal(r.status, 200);
-  const { messages } = /** @type {{messages: Message[]}} */ (await r.json());
+  assert.match(r.headers.get("content-type") ?? "", /application\/jsonl/);
+  const { events, done } = await readChatStream(r);
+  assert.ok(done, "expected a terminal done event");
+  const messages = done.messages;
   assert.equal(messages[0].role, "system");
   assert.match(/** @type {string} */ (messages[0].content), /web test prompt/);
   assert.equal(messages.at(-1)?.content, "hello back");
@@ -185,6 +207,15 @@ test("POST /chat returns the full post-crank messages", async (t) => {
     messages.filter((m) => m.role === "user"),
     [{ role: "user", content: "hello" }],
   );
+  // The streamed events mirror the history: system prompt first, final
+  // assistant message last, and at least one event before done.
+  assert.ok(events.length >= 2);
+  assert.equal(
+    events.every((e) => e.type === "message"),
+    true,
+  );
+  assert.equal(events[0].message?.role, "system");
+  assert.equal(events.at(-1)?.message?.content, "hello back");
 });
 
 test("POST /chat blocks dangerous shell commands", async (t) => {
@@ -211,7 +242,9 @@ test("POST /chat blocks dangerous shell commands", async (t) => {
     }),
   });
   assert.equal(r.status, 200);
-  const { messages } = /** @type {{messages: Message[]}} */ (await r.json());
+  const { done } = await readChatStream(r);
+  assert.ok(done);
+  const messages = done.messages;
   const toolMsg = messages.find((m) => m.role === "tool");
   assert.ok(toolMsg);
   assert.match(/** @type {string} */ (toolMsg.content), /blocked/);
@@ -243,8 +276,9 @@ test("POST /chat blocks writes outside cwd", async (t) => {
     }),
   });
   assert.equal(r.status, 200);
-  const { messages } = /** @type {{messages: Message[]}} */ (await r.json());
-  const toolMsg = messages.find((m) => m.role === "tool");
+  const { done } = await readChatStream(r);
+  assert.ok(done);
+  const toolMsg = done.messages.find((m) => m.role === "tool");
   assert.match(/** @type {string} */ (toolMsg?.content ?? ""), /blocked/);
 });
 

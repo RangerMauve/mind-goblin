@@ -116,13 +116,21 @@ async function handle(req, res, goblin, ac) {
       // thinkingHistory is on, so crank mutates this array in place with the
       // full post-crank history (system prompt, tool calls, final response).
       const messages = body.messages;
+      res.writeHead(200, { "content-type": "application/jsonl" });
       await goblin.crank(messages, {
         context: new Context(goblin, null),
         signal: ac.signal,
         onbeforetool: makeGuard(),
+        onmessage: (m) => {
+          if (!res.writableEnded) {
+            res.write(JSON.stringify({ type: "message", message: m }) + "\n");
+          }
+        },
       });
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ messages }));
+      if (!res.writableEnded) {
+        res.write(JSON.stringify({ type: "done", messages }) + "\n");
+        res.end();
+      }
       return;
     }
     if (req.method === "GET" && (req.url === "/apps" || req.url === "/apps/")) {
@@ -184,6 +192,11 @@ ${links}
     res.end("not found");
   } catch (e) {
     if (res.writableEnded) return;
+    if (res.headersSent) {
+      // Streaming already started: signal the error as the terminal line.
+      res.end(JSON.stringify({ type: "error", error: e.message }) + "\n");
+      return;
+    }
     const aborted = e?.name === "AbortError" || ac.signal.aborted;
     res.writeHead(aborted ? 499 : (e.status ?? 500), {
       "content-type": "application/json",
@@ -223,7 +236,11 @@ export async function buildWebGoblin(goblinOptions = {}) {
 /**
  * Start the web interface server. Serves index.html at / and accepts
  * POST /chat with { messages } to crank a persistent goblin instance,
- * responding with the full post-crank { messages }.
+ * responding with an application/jsonl stream: one
+ * `{"type":"message","message":m}` line per message pushed during the crank,
+ * terminated by `{"type":"done","messages":[...]}` with the full post-crank
+ * history. Crank errors after the stream starts end with
+ * `{"type":"error","error":...}`.
  * @param {WebServerOptions} [options]
  * @returns {Promise<{server: import("node:http").Server, port: number}>}
  */

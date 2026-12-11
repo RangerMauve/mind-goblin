@@ -158,7 +158,9 @@ test("web server performs a graceful restart after a reload call", async (t) => 
     body: JSON.stringify({ messages: [{ role: "user", content: "reload" }] }),
   });
   assert.equal(r.status, 200);
-  const { messages } = /** @type {{messages: Message[]}} */ (await r.json());
+  const lines = (await r.text()).trim().split("\n");
+  const done = JSON.parse(/** @type {string} */ (lines.at(-1)));
+  const messages = /** @type {Message[]} */ (done.messages);
   assert.equal(messages.at(-1)?.content, "restarting");
 
   // The graceful shutdown fires on response finish; poll briefly for it.

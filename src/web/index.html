@@ -149,38 +149,39 @@
     }
   }
 
+  function renderMessage(m) {
+    if (m.role === "system") return;
+    if (m.role === "user") {
+      log.appendChild(labeled("msg user", "you", m.content));
+    } else if (m.role === "assistant") {
+      if (typeof m.content === "string" && m.content) {
+        log.appendChild(labeled("msg assistant", "goblin", m.content));
+      }
+      for (const c of m.tool_calls ?? []) {
+        let args;
+        try {
+          args = JSON.parse(c.function.arguments);
+        } catch {
+          args = c.function.arguments;
+        }
+        log.appendChild(el("tool", "⚙ " + describeTool(c.function.name, args)));
+      }
+    } else if (m.role === "tool") {
+      const d = document.createElement("details");
+      d.className = "tool";
+      const s = document.createElement("summary");
+      s.textContent = (m.name ?? "tool") + " →";
+      d.appendChild(s);
+      const body = el("", String(m.content ?? ""));
+      d.appendChild(body);
+      log.appendChild(d);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
   function render() {
     log.innerHTML = "";
-    for (const m of messages) {
-      if (m.role === "system") continue;
-      if (m.role === "user") {
-        log.appendChild(labeled("msg user", "you", m.content));
-      } else if (m.role === "assistant") {
-        if (typeof m.content === "string" && m.content) {
-          log.appendChild(labeled("msg assistant", "goblin", m.content));
-        }
-        for (const c of m.tool_calls ?? []) {
-          let args;
-          try {
-            args = JSON.parse(c.function.arguments);
-          } catch {
-            args = c.function.arguments;
-          }
-          log.appendChild(
-            el("tool", "⚙ " + describeTool(c.function.name, args)),
-          );
-        }
-      } else if (m.role === "tool") {
-        const d = document.createElement("details");
-        d.className = "tool";
-        const s = document.createElement("summary");
-        s.textContent = (m.name ?? "tool") + " →";
-        d.appendChild(s);
-        const body = el("", String(m.content ?? ""));
-        d.appendChild(body);
-        log.appendChild(d);
-      }
-    }
+    for (const m of messages) renderMessage(m);
     log.scrollTop = log.scrollHeight;
   }
 
@@ -200,17 +201,41 @@
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ messages }),
       });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error ?? "HTTP " + r.status);
-      messages = data.messages;
-      save();
+      if (!r.ok || !r.body) {
+        const data = await r.json().catch(() => ({}));
+        throw new Error(data.error ?? "HTTP " + r.status);
+      }
+      const reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) !== -1) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (!line) continue;
+          const evt = JSON.parse(line);
+          if (evt.type === "message") {
+            renderMessage(evt.message);
+          } else if (evt.type === "done") {
+            messages = evt.messages;
+            save();
+          } else if (evt.type === "error") {
+            log.appendChild(el("error", evt.error));
+          }
+        }
+      }
     } catch (e) {
       log.appendChild(el("error", String(e.message ?? e)));
+    } finally {
+      busy = false;
+      send.disabled = false;
+      clear.disabled = false;
+      render();
     }
-    busy = false;
-    send.disabled = false;
-    clear.disabled = false;
-    render();
   }
 
   send.onclick = chat;
