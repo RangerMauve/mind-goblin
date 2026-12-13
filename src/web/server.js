@@ -21,7 +21,16 @@ const LIB_DIR = path.join(here, "lib");
 // interactively confirmed, so keep this to the minimum the session's
 // job needs (the web goblin is expected to modify mind-goblin and
 // commit the result).
-const WEB_SHELL_ALLOWLIST = ["git commit", "git add", "git rm"];
+const WEB_SHELL_ALLOWLIST = [
+  "git commit",
+  "git add",
+  "git rm",
+  "git stash",
+  "git merge",
+  "git checkout",
+  "git branch",
+  "git pull",
+];
 
 /**
  * Build the extra system prompt for a web session.

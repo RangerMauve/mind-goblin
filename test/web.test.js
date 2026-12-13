@@ -153,7 +153,6 @@ test("webSystemPrompt mentions the session", () => {
   assert.match(webSystemPrompt(true), /read-only/i);
 });
 
-
 /** @type {import("node:http").Server} */
 let server;
 /** @type {number} */
