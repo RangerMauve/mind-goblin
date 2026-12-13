@@ -33,6 +33,7 @@ export function webSystemPrompt(readonly) {
 ## Web Session
 You are running in a web browser session. The UI is the static page at ${INDEX_HTML}, served at / by the mind-goblin web server.
 - The server is stateless: the browser holds the conversation and sends the full message history with every request.
+- Your message content is rendered as markdown by the UI. Format output accordingly: fenced code blocks for code (with a language tag), plus lists, headings, emphasis, links, and images.
 - You are only meant to modify mind-goblin itself. ${
     readonly
       ? `The UI file is read-only in this session; you can read ${INDEX_HTML} but not modify it.`
