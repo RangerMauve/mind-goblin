@@ -14,6 +14,7 @@ import { Context } from "../context.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML = path.join(here, "index.html");
 const APPS_DIR = path.join(here, "apps");
+const LIB_DIR = path.join(here, "lib");
 
 // Extra shell commands the web session may run without confirmation,
 // beyond the built-in shell_command allowlist. A web session can't be
@@ -130,6 +131,25 @@ async function handle(req, res, goblin, ac) {
       if (!res.writableEnded) {
         res.write(JSON.stringify({ type: "done", messages }) + "\n");
         res.end();
+      }
+      return;
+    }
+    if (req.method === "GET" && req.url?.startsWith("/lib/")) {
+      const name = req.url.slice("/lib/".length);
+      if (name.includes("..") || name.includes("/")) {
+        res.writeHead(400, { "content-type": "text/plain" });
+        res.end("bad request");
+        return;
+      }
+      try {
+        const content = await readFile(path.join(LIB_DIR, name), "utf8");
+        res.writeHead(200, {
+          "content-type": "text/javascript; charset=utf-8",
+        });
+        res.end(content);
+      } catch {
+        res.writeHead(404, { "content-type": "text/plain" });
+        res.end("not found");
       }
       return;
     }

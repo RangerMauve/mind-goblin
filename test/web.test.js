@@ -153,6 +153,7 @@ test("webSystemPrompt mentions the session", () => {
   assert.match(webSystemPrompt(true), /read-only/i);
 });
 
+
 /** @type {import("node:http").Server} */
 let server;
 /** @type {number} */
@@ -349,6 +350,40 @@ test("GET /apps/todo.html serves the app (exact path)", async () => {
 test("GET /apps/nonexistent returns 404", async () => {
   const r = await fetch(`http://127.0.0.1:${port}/apps/nonexistent`);
   assert.equal(r.status, 404);
+});
+
+test("GET /lib/ serves shared frontend libraries", async () => {
+  const r = await fetch(`http://127.0.0.1:${port}/lib/markdown.js`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type") ?? "", /javascript/);
+  assert.match(await r.text(), /parseMarkdown/);
+});
+
+test("GET /lib/vdom.js serves the vdom library", async () => {
+  const r = await fetch(`http://127.0.0.1:${port}/lib/vdom.js`);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /export function mount/);
+});
+
+test("GET /lib/nope.js returns 404", async () => {
+  const r = await fetch(`http://127.0.0.1:${port}/lib/nope.js`);
+  assert.equal(r.status, 404);
+});
+
+test("GET /lib/../server.js is rejected (traversal)", async () => {
+  const { default: http } = await import("node:http");
+  const status = await new Promise((resolve, reject) => {
+    const req = http.request(
+      { host: "127.0.0.1", port, path: "/lib/../server.js", method: "GET" },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+  assert.notEqual(status, 200);
 });
 
 test("GET /apps/../index.html is rejected (traversal)", async () => {

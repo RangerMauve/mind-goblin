@@ -51,6 +51,7 @@ function save() {
 - **Single file.** All HTML, CSS, and JS in one file. No separate CSS/JS files.
 - **No frameworks.** No React, Vue, Svelte, jQuery. Vanilla DOM APIs only.
 - **No external dependencies.** No CDN links. Everything self-contained.
+- **Exception: shared libraries.** Importing the shared frontend ESM libraries served at `/lib/*.js` (from `src/web/lib/`, e.g. `markdown.js`/`vdom.js` for rendering markdown) is allowed and preferred over duplicating logic. Use `<script type="module">` and `import { ... } from "/lib/<name>.js"`.
 - **Minimal styling.** Use the theme import for base styling. Only add what the app specifically needs. Flexbox/grid for layout. No CSS frameworks.
 - **Semantic markup.** Use `<main>`, `<header>`, `<footer>`, `<article>`, `<section>`, `<nav>` over generic `<div>`s. Use `<span>` for inline labels, not `<div>`. Use `<ul>`/`<ol>` for lists, `<button>` for actions, `<form>` when collecting input. Structure should be meaningful to screen readers and the DOM inspector.
 

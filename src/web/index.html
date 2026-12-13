@@ -28,6 +28,15 @@
   .msg .label {
     font-weight: bold;
   }
+  .msg .md {
+    display: inline-block;
+  }
+  .md p {
+    margin: 0;
+  }
+  .md p + p {
+    margin-top: 0.5em;
+  }
   .user {
     align-self: flex-end;
   }
@@ -68,7 +77,10 @@
   <button id="send">send</button>
   <button id="clear">clear</button>
 </footer>
-<script>
+<script type="module">
+  import { mount } from "/lib/vdom.js";
+  import { parseMarkdown } from "/lib/markdown.js";
+
   const KEY = "mindgoblin.web.messages";
   let messages = JSON.parse(localStorage.getItem(KEY) ?? "[]");
   let busy = false;
@@ -88,14 +100,35 @@
     return d;
   }
 
-  function labeled(cls, label, text) {
+  /**
+   * Create a message bubble with a bold label. Content is either a string
+   * (inserted literally) or a DOM node (e.g. rendered markdown).
+   * @param {string} cls
+   * @param {string} label
+   * @param {string | Node} content
+   */
+  function labeled(cls, label, content) {
     const d = document.createElement("article");
     d.className = cls;
     const l = document.createElement("span");
     l.className = "label";
     l.textContent = label;
     d.appendChild(l);
-    d.appendChild(document.createTextNode(text));
+    d.appendChild(
+      typeof content === "string" ? document.createTextNode(content) : content,
+    );
+    return d;
+  }
+
+  /**
+   * Render markdown text into a .md container via the vdom library.
+   * @param {string} text
+   * @returns {HTMLElement}
+   */
+  function markdown(text) {
+    const d = document.createElement("div");
+    d.className = "md";
+    for (const block of parseMarkdown(text)) d.appendChild(mount(block));
     return d;
   }
 
@@ -155,7 +188,9 @@
       log.appendChild(labeled("msg user", "you", m.content));
     } else if (m.role === "assistant") {
       if (typeof m.content === "string" && m.content) {
-        log.appendChild(labeled("msg assistant", "goblin", m.content));
+        log.appendChild(
+          labeled("msg assistant", "goblin", markdown(m.content)),
+        );
       }
       for (const c of m.tool_calls ?? []) {
         let args;

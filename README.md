@@ -23,7 +23,7 @@ Your friendly internet enabled assistant.
 - **Voice Input**: Speak to the goblin hands-free via microphone. Uses Silero VAD + Moonshine Tiny (int8) for offline speech-to-text
 - **Skills**: Loadable instruction packs (`SKILL.md`) for specific tasks. Discovered across bundled, XDG, and project directories. Load/unload via the `skill`/`unskill` tools or `/skill`/`/unskill` commands
 - **Context Warning**: Automatically detects when context usage exceeds 70% of the model's context window (queried from llama-server's `/props` endpoint) and nudges the LLM to use the `prune` tool to free space
-- **Web UI**: Browser-based chat interface with no build step, plus a static app hosting feature (`/apps`)
+- **Web UI**: Browser-based chat interface with no build step: stateless markdown-rendered chat, static app hosting (`/apps`), and shared frontend libraries (`/lib`)
 
 ## Built-in Commands
 
@@ -137,14 +137,18 @@ List the names of all sessions for the current working directory. Sessions in su
 
 #### `mind-goblin web [port]`
 
-Start the web server (default port 6463). Serves the browser-based chat UI at `/` and hosts static apps at `/apps`.
+Start the web server (default port 6463). Serves the browser-based chat UI at `/`, hosts static apps at `/apps`, and serves shared frontend libraries at `/lib`.
 
 - `[port]`: Port to listen on (default: 6463).
 - `--host <host>`: Host to bind (default: `0.0.0.0`).
 
-**Chat UI (`/`)**: The browser holds the full conversation in `localStorage` and sends the entire message history with each request. The server is stateless — each `POST /chat` call cranks the goblin and returns the updated history. The goblin runs with skills enabled and no memory file.
+**Chat UI (`/`)**: The browser holds the full conversation in `localStorage` and sends the entire message history with each request. The server is stateless — each `POST /chat` call cranks the goblin and streams an `application/jsonl` response: one `{"type":"message","message":...}` line per message produced during the crank, terminated by `{"type":"done","messages":[...]}` with the full updated history (or an error line if the crank fails). Assistant messages are rendered as markdown (fenced code blocks, lists, headings, emphasis, links, images) by a small virtual-DOM parser. The goblin runs with skills enabled and no memory file.
 
-**Apps (`/apps`)**: Self-contained HTML pages served from `src/web/apps/`. Drop a single `.html` file in that directory and it's accessible at `/apps/<name>` (with or without the `.html` extension). A directory listing page at `/apps` links to all available apps. Apps can use any browser APIs (localStorage, canvas, WebSockets, etc.) — they're static files with no build step.
+There are no interactive confirmations in web mode, so a guard enforces safety instead: shell commands that would need confirming (beyond `git commit`/`git add`/`git rm`) are blocked, and writes/edits are restricted to the working directory. The goblin also gets a `reload` tool: after committing changes to mind-goblin itself, it can restart the server — the server shuts down cleanly once the response is flushed and an external process manager (e.g. systemd) brings it back with the new code.
+
+**Apps (`/apps`)**: Self-contained HTML pages served from `src/web/apps/`. Drop a single `.html` file in that directory and it's accessible at `/apps/<name>` (with or without the `.html` extension). A directory listing page at `/apps` links to all available apps. Apps can use any browser APIs (localStorage, canvas, WebSockets, etc.) — they're static files with no build step. Shared logic belongs in the libraries below rather than duplicated across apps.
+
+**Libraries (`/lib`)**: Shared frontend ESM modules served from `src/web/lib/` as `text/javascript`, importable by the UI and any app (e.g. `import { mount } from "/lib/vdom.js"`). Currently: `vdom.js` (virtual-DOM → real-DOM mounter with tag/attribute whitelists and URL sanitization) and `markdown.js` (line-based markdown → vdom parser).
 
 ## Configuration
 
