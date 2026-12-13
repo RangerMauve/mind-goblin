@@ -13,7 +13,11 @@ const strong = (text) => ({ tag: "strong", children: [text] });
 /** @param {string} text @returns {VNode} */
 const em = (text) => ({ tag: "em", children: [text] });
 /** @param {string} text @param {string} href @returns {VNode} */
-const link = (text, href) => ({ tag: "a", attrs: { href }, children: [text] });
+const link = (text, href) => ({
+  tag: "a",
+  attrs: { href, target: "_blank", rel: "noopener noreferrer" },
+  children: [text],
+});
 /** @param {string} alt @param {string} src @returns {VNode} */
 const img = (alt, src) => ({ tag: "img", attrs: { alt, src }, children: [] });
 /** @param {VChild[]} children @returns {VNode} */

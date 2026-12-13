@@ -45,7 +45,15 @@ export function parseInline(text) {
         children: [],
       });
     } else if (m[5]) {
-      out.push({ tag: "a", attrs: { href: m[7] }, children: [m[6]] });
+      out.push({
+        tag: "a",
+        attrs: {
+          href: m[7],
+          target: "_blank",
+          rel: "noopener noreferrer",
+        },
+        children: [m[6]],
+      });
     } else if (m[8]) {
       out.push({ tag: "strong", children: [m[8].slice(2, -2)] });
     } else if (m[9]) {

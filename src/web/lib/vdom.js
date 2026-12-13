@@ -14,7 +14,7 @@
 /**
  * @typedef {object} VNode
  * @property {string} tag Whitelisted HTML tag name (see TAGS).
- * @property {{class?: string, href?: string, src?: string, alt?: string}} [attrs]
+ * @property {{class?: string, href?: string, src?: string, alt?: string, rel?: string, target?: string}} [attrs]
  * @property {VChild[]} [children]
  */
 
@@ -40,7 +40,7 @@ export const TAGS = new Set([
 ]);
 
 /** Attribute names allowed on any element. */
-const ATTRS = new Set(["alt", "class", "href", "src"]);
+const ATTRS = new Set(["alt", "class", "href", "rel", "src", "target"]);
 
 /** Attributes whose value is a URL and must pass sanitizeUrl. */
 const URL_ATTRS = new Set(["href", "src"]);
