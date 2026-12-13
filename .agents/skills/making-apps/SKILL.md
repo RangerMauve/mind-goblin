@@ -75,6 +75,10 @@ Fix any errors before the app is considered done. Common gotchas:
 
 The web server (`node src/cli.js web`) automatically discovers all `.html` files in `src/web/apps/`. The index page at `/apps` lists them. No server code changes needed — just drop the file in the folder.
 
+### 8. Link the User to the App
+
+After creating or modifying an app, include a markdown link in your response so the user can open it directly: `[view it here](/apps/<name>.html)` (relative URL, no host/port).
+
 ### Summary Checklist
 
 - [ ] File is in `src/web/apps/`
@@ -83,3 +87,5 @@ The web server (`node src/cli.js web`) automatically discovers all `.html` files
 - [ ] Single file, no frameworks, no CDN deps
 - [ ] localStorage with `mindgoblin.web.` namespaced key (if state needed)
 - [ ] `npm run lint` passes with zero errors
+- [ ] Response links the user: `[view it here](/apps/<name>.html)`
+
