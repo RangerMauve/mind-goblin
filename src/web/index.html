@@ -185,7 +185,7 @@
   function renderMessage(m) {
     if (m.role === "system") return;
     if (m.role === "user") {
-      log.appendChild(labeled("msg user", "you", m.content));
+      log.appendChild(labeled("msg user", "you", markdown(m.content)));
     } else if (m.role === "assistant") {
       if (typeof m.content === "string" && m.content) {
         log.appendChild(
