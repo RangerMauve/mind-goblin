@@ -57,6 +57,7 @@ src/web/
   index.html        Minimal browser UI; owns conversation state in localStorage
 .agents/skills/
   making-tools/SKILL.md    Agent Skill: how to write a new tool
+  making-skills/SKILL.md   Agent Skill: how to install a skill for a user
   adding-commands/SKILL.md Agent Skill: how to write a new command
 test/
   *.test.js         node:test suites
@@ -116,7 +117,7 @@ The `Context` class is the shared session state passed to tools and commands. It
 
 ### Skills (agent skills, https://agentskills.io/specification)
 
-- `Skills` (`src/skills.js`) discovers `<dir>/<name>/SKILL.md` files across a priority chain (later silently overwrites earlier): bundled `src/skills/` → `configDir/skills` → `dataDir/skills` (XDG) → `conf.skillsDirs` extras → `./.agents/skills` → `./.claude/skills`.
+- `Skills` (`src/skills.js`) discovers `<dir>/<name>/SKILL.md` files across a priority chain (later silently overwrites earlier): bundled `src/skills/` → `configDir/skills` → `conf.skillsDirs` extras → `./.agents/skills` → `./.claude/skills`.
 - `Goblin` takes a `skills` option (default `null` = off). When set, `makeSystemPrompt()` (assembles DEFAULT_SYSTEM + AGENTS.md + skills catalog + memory) lists name + description — **no paths**. The AGENTS.md text comes from `loadAgentsMd()` (`utils.js`), which falls back in priority order: `AGENTS.md` → `CLAUDE.md` → `QWEN.md` → `GEMINI.md` → `.cursorrules` → `DEVELOPMENT.md`.
 - Loading/unloading is message-based: `Skills.loadInto(name, messages)` appends a simulated `read` tool call with a `skill_`-prefixed id (raw file content), `findActive(messages)` returns a `Set` of loaded names, `unloadFrom(name, messages)` removes them. State lives in the messages, so it survives session resume.
 - Both the model and the user can drive it: `skill`/`unskill` tools (take a name, dedupe on load, readonly-safe) and `/skill`/`/unskill` commands (same dedupe).

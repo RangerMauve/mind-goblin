@@ -64,7 +64,7 @@ export class Skills {
 
   /**
    * The standard mind-goblin skill directory chain:
-   * bundled (source) < config dir < user data dir < configured extra dirs
+   * bundled (source) < config dir < configured extra dirs
    * < project `.agents/skills` < project `.claude/skills`.
    * @returns {string[]}
    */
