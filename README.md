@@ -21,7 +21,7 @@ Your friendly internet enabled assistant.
 - **Project Context**: Automatically loads `AGENTS.md` (or `CLAUDE.md`, `QWEN.md`, `GEMINI.md`, `.cursorrules`) from the working directory into the system prompt, so the goblin knows your project conventions
 - **Persistent Memory**: Optional `MEMORY.md` file injected into the system prompt. The goblin can read and update it to remember instructions and facts across sessions
 - **Voice Input**: Speak to the goblin hands-free via microphone. Uses Silero VAD + Moonshine Tiny (int8) for offline speech-to-text
-- **Skills**: Loadable instruction packs (`SKILL.md`) for specific tasks. Discovered across bundled, XDG, and project directories. Load/unload via the `skill`/`unskill` tools or `/skill`/`/unskill` commands
+- **Skills**: Loadable instruction packs (`SKILL.md`) for specific tasks. Discovered across bundled, config, and project directories. Load/unload via the `skill`/`unskill` tools or `/skill`/`/unskill` commands
 - **Context Warning**: Automatically detects when context usage exceeds 70% of the model's context window (queried from llama-server's `/props` endpoint) and nudges the LLM to use the `prune` tool to free space
 - **Web UI**: Browser-based chat interface with no build step: stateless markdown-rendered chat, static app hosting (`/apps`), and shared frontend libraries (`/lib`)
 
@@ -169,7 +169,7 @@ Mind Goblin uses `rc` for configuration. It looks for `~/.mindgoblinrc` or the `
 - **API Key**: Your API key (defaults to `OPENAI_API_KEY` env var).
 - **agentsMd**: When `true` (default), load the first agent instruction file found in the working directory (`AGENTS.md`, `CLAUDE.md`, `QWEN.md`, `GEMINI.md`, `.cursorrules`) and append it to the system prompt. Set to `false` or use `--no-agents-md` to disable.
 - **memoryFile**: Path to a persistent memory file injected into the system prompt. The goblin is instructed to read and update it with `write_file`/`edit_file` to remember things across sessions. Defaults to `~/.local/share/mindgoblin/MEMORY.md`. Set to `null` to disable.
-- **skillsDirs**: Extra directories to scan for skills (`<name>/SKILL.md`). Scanned in priority order after the bundled, XDG config, and XDG data skill dirs but before project-local dirs (`.agents/skills`, `.claude/skills`).
+- **skillsDirs**: Extra directories to scan for skills (`<name>/SKILL.md`). Scanned in priority order after the bundled and config skill dirs but before project-local dirs (`.agents/skills`, `.claude/skills`).
 
 **Optional Sampling Parameters:**
 
@@ -213,7 +213,7 @@ It also uses XDG directories for storing data:
 - **Config**: `~/.config/mindgoblin`
 - **Data/Sessions**: `~/.local/share/mindgoblin/sessions`
 - **Memory**: `~/.local/share/mindgoblin/MEMORY.md`
-- **Skills**: `~/.config/mindgoblin/skills` and `~/.local/share/mindgoblin/skills`
+- **Skills**: `~/.config/mindgoblin/skills` (Linux), `~/Library/Preferences/mindgoblin/skills` (macOS), `%AppData%\xdg.config\mindgoblin\skills` (Windows)
 
 ## Examples
 
