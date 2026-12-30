@@ -23,18 +23,39 @@ const DDG_URL = "https://html.duckduckgo.com/html";
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 200;
+const SEARCH_RATE_LIMIT = 30_000;
 
 /**
  * Sleep for the given number of milliseconds.
  * @param {number} ms
+ * @param {AbortSignal} [signal]
  * @returns {Promise<void>}
  */
-function sleep(ms) {
+function sleep(ms, signal) {
+  if (signal) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, ms);
+      signal.addEventListener("abort", onAbort);
+      function onAbort() {
+        clearTimeout(timer);
+        reject(signal?.reason);
+      }
+    });
+  }
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 const USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+/**
+ * @type {Promise<DdgResult[]>|null}
+ */
+let lastSearch = null;
+let lastTime = 0;
 
 /**
  * @typedef {object} DdgResult
@@ -79,6 +100,42 @@ export function parseResults(domino, html, num) {
  * @returns {Promise<{results: DdgResult[]}>}
  */
 export default async function searchWeb({ query, num = 10 }, context, signal) {
+  let ourSearch;
+  if (lastSearch) {
+    ourSearch = lastSearch.then(async () => {
+      await sleep(SEARCH_RATE_LIMIT, signal);
+      lastTime = Date.now();
+      return doSearch(query, num, signal);
+    });
+    lastSearch = ourSearch;
+  } else if (Date.now() - lastTime < SEARCH_RATE_LIMIT) {
+    lastSearch = ourSearch = sleep(
+      SEARCH_RATE_LIMIT - (Date.now() - lastTime),
+      signal,
+    ).then(() => {
+      lastTime = Date.now();
+      return doSearch(query, num, signal);
+    });
+  } else {
+    lastTime = Date.now();
+    lastSearch = ourSearch = doSearch(query, num, signal);
+  }
+  try {
+    const results = await ourSearch;
+
+    return { results };
+  } finally {
+    if (lastSearch === ourSearch) lastSearch = null;
+  }
+}
+
+/**
+ * @param {string} query - The search query
+ * @param {number} num - Max results to return (default 10)
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<DdgResult[]>}
+ */
+async function doSearch(query, num, signal) {
   const body = new URLSearchParams({
     q: query,
     b: "",
@@ -117,7 +174,7 @@ export default async function searchWeb({ query, num = 10 }, context, signal) {
       if (attempt >= MAX_RETRIES) {
         break;
       }
-      await sleep(RETRY_DELAY_MS);
+      await sleep(RETRY_DELAY_MS, signal);
     }
   }
 
@@ -143,5 +200,5 @@ export default async function searchWeb({ query, num = 10 }, context, signal) {
     );
   }
 
-  return { results: parseResults(domino, html, num) };
+  return parseResults(domino, html, num);
 }
