@@ -34,11 +34,21 @@ function makeResponse({ status = 200, body = "" }) {
 
 /** @type {typeof globalThis.fetch} */
 let originalFetch;
+/** @type {string | undefined} */
+let originalRateLimit;
 beforeEach(() => {
   originalFetch = globalThis.fetch;
+  originalRateLimit = process.env.MIND_GOBLIN_SEARCH_RATE_LIMIT;
+  // Kill the inter-search rate limit so tests don't sleep 30s each.
+  process.env.MIND_GOBLIN_SEARCH_RATE_LIMIT = "0";
 });
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  if (originalRateLimit === undefined) {
+    delete process.env.MIND_GOBLIN_SEARCH_RATE_LIMIT;
+  } else {
+    process.env.MIND_GOBLIN_SEARCH_RATE_LIMIT = originalRateLimit;
+  }
 });
 
 test("search_web tool metadata is correct", () => {
@@ -68,11 +78,25 @@ test("search_web honours the num option", async () => {
 test("parseResults caps results at num", async () => {
   // @ts-expect-error domino's types declare module 'domino', not the scoped package name
   const domino = await import("@mixmark-io/domino");
-  const all = parseResults(domino, FIXTURE, 10);
+  const doc = domino.createDocument(FIXTURE, true);
+  const all = parseResults(doc, 10);
   assert.equal(all.length, 10);
-  const few = parseResults(domino, FIXTURE, 2);
+  const few = parseResults(doc, 2);
   assert.equal(few.length, 2);
   assert.equal(few[0].title, all[0].title);
+});
+
+test("parseResults unwraps DuckDuckGo redirect URLs", async () => {
+  // @ts-expect-error domino's types declare module 'domino', not the scoped package name
+  const domino = await import("@mixmark-io/domino");
+  const html =
+    '<html><body><div class="links_main"><div class="result__title">' +
+    '<a href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fpage&rut=abc">Example</a>' +
+    '</div><div class="result__snippet">An example page</div></div></body></html>';
+  const doc = domino.createDocument(html, true);
+  const results = parseResults(doc, 10);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].url, "https://example.com/page");
 });
 
 test("search_web reports the bot challenge page as an error", async () => {
@@ -98,6 +122,24 @@ test("search_web retries network errors and succeeds", async () => {
   assert.equal(calls, 3);
   assert.ok("results" in result);
   assert.equal(result.results.length, 10);
+});
+
+test("search_web retries 429 responses and succeeds", async () => {
+  let calls = 0;
+  mockFetch(async () => {
+    calls++;
+    if (calls === 1) return makeResponse({ status: 429, body: "" });
+    return makeResponse({ body: FIXTURE });
+  });
+  const result = await searchWeb({ query: "cats" });
+  assert.equal(calls, 2);
+  assert.equal(result.results.length, 10);
+});
+
+test("search_web clamps num to at least 1", async () => {
+  mockFetch(async () => makeResponse({ body: FIXTURE }));
+  const result = await searchWeb({ query: "cats", num: 0 });
+  assert.equal(result.results.length, 1);
 });
 
 test("search_web gives up after 3 retries on network errors", async () => {
@@ -130,4 +172,20 @@ test("search_web does not retry an aborted request", async () => {
     /cancelled/,
   );
   assert.equal(calls, 1);
+});
+
+test("a failed search does not poison searches queued behind it", async () => {
+  /** @type {string[]} */
+  const queries = [];
+  mockFetch(async (url, opts) => {
+    queries.push(String(new URLSearchParams(String(opts?.body)).get("q")));
+    if (queries.length <= 4) throw new Error("fetch failed");
+    return makeResponse({ body: FIXTURE });
+  });
+  const failing = searchWeb({ query: "cats" });
+  const queued = searchWeb({ query: "dogs" });
+  await assert.rejects(failing, /after 4 attempts/);
+  const result = await queued;
+  assert.deepEqual(queries, ["cats", "cats", "cats", "cats", "dogs"]);
+  assert.equal(result.results.length, 10);
 });
