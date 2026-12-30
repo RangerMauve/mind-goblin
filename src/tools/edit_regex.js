@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 export const name = "edit_regex";
 export const readonly = false;
 export const description =
-  "Replaces text in a file using a regular expression pattern. Patterns always match line boundaries (^ and $). Supports capture group references ($1, ${name}) in the replacement.";
+  "Replaces text in a file using a regular expression pattern. Patterns always match line boundaries (^ and $). Supports capture group references ($1, ${name}) in the replacement. Use this instead of python for pattern based edits.";
 
 export const parameters = {
   type: "object",
