@@ -47,6 +47,7 @@ src/
   sessions.js       Session persistence (JSONL in XDG data dir)
   session-utils.js  Shared session helpers (message compaction)
   listen.js         Voice input mode (sherpa-onnx)
+  policy.js         Policy typedef + DEFAULT_POLICY — live tool-policy flags (allowLocal, allowAll, showThinking), mutable via /set
   ansi.js           Terminal helpers (bell, colors)
   progress-logging.js  Progress display utilities
   completer.js      REPL tab-completion glue
@@ -89,6 +90,8 @@ Each command file exports:
 - `complete` — `(prefix, context) => string[] | Promise<string[]>` (optional)
 
 Register new commands by adding a `commands.load("name")` line in `src/commands.js` → `Commands.default()`.
+
+`/set` shows or changes live session params: policy flags (`allowLocal`, `allowAll`, `showThinking` — stored on a mutable `Policy` object in `REPLContext`, exposed via `context.policy`, re-read at every tool call by `makeProgressLogging`), sampling params (`model`, `temperature`, `top_p`, `top_k`, `max_tokens`, `seed` — written to `goblin.config`), `maxIterations`, `debug`, and `readonly` (one-way: can only be enabled mid-session; it re-filters `goblin.tools`). When adding a live-togglable param, register it in the `SETTABLE` map in `src/commands/set.js`.
 
 ### Context (`src/context.js`)
 

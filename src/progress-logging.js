@@ -5,6 +5,9 @@ import { color, INFO, QUIET, WARN } from "./ansi.js";
 import { Logger } from "./logger.js";
 import { MissingSummaryError } from "./utils.js";
 import { isAbsolute, relative, resolve } from "node:path";
+import { DEFAULT_POLICY } from "./policy.js";
+
+/** @import {Policy} from "./policy.js" */
 
 /**
  * Check whether a resolved path is within the given root directory.
@@ -22,16 +25,12 @@ export function isWithinRoot(filePath, root) {
  * Create progress-logging callbacks for Goblin.crank.
  * @param {object} [opts]
  * @param {((prompt: string) => Promise<void>)} [opts.confirm] - interactive confirmation (e.g. REPL); if omitted, dangerous ops are allowed with a log line.
- * @param {boolean} [opts.showThinking] - also log thinking tokens.
- * @param {boolean} [opts.allowLocal] - auto-approve writes/edits within cwd; still confirm for paths outside.
- * @param {boolean} [opts.allowAll] - skip all confirmations, allowing any tool and any path.
+ * @param {Partial<Policy>} [opts.policy] - live policy object; re-read at every tool call (used by /set). Missing fields are treated as false. Defaults to DEFAULT_POLICY.
  * @param {Logger} [opts.logger] - logger instance; defaults to a new color Logger.
  */
 export function makeProgressLogging({
   confirm,
-  showThinking,
-  allowLocal = false,
-  allowAll = false,
+  policy = { ...DEFAULT_POLICY },
   logger = new Logger(),
 } = {}) {
   /** @param {string} message */
@@ -82,7 +81,7 @@ export function makeProgressLogging({
       const { command, summary } = args;
       requireSummary(summary);
       if (check(command)) {
-        if (allowAll) {
+        if (policy.allowAll) {
           logger.info(`! (dangerous, auto-approved) ${summary} - ${command}`);
         } else if (confirm) {
           // TODO: add verbal confirm for listen mode
@@ -99,7 +98,10 @@ export function makeProgressLogging({
     /** @param {{path: string, content: string, summary?: string}} args */
     async write_file(args) {
       requireSummary(args.summary);
-      if (allowAll || (allowLocal && isWithinRoot(args.path, process.cwd()))) {
+      if (
+        policy.allowAll ||
+        (policy.allowLocal && isWithinRoot(args.path, process.cwd()))
+      ) {
         logger.info(`Writing: ${args.path} — ${args.summary}`);
       } else if (confirm) {
         let existing = null;
@@ -122,7 +124,10 @@ export function makeProgressLogging({
     /** @param {{path: string, old_text: string, new_text: string, summary?: string}} args */
     async edit_file(args) {
       requireSummary(args.summary);
-      if (allowAll || (allowLocal && isWithinRoot(args.path, process.cwd()))) {
+      if (
+        policy.allowAll ||
+        (policy.allowLocal && isWithinRoot(args.path, process.cwd()))
+      ) {
         logger.info(`Editing: ${args.path} — ${args.summary}`);
       } else if (confirm) {
         const detail = renderDiff(args.old_text, args.new_text);
@@ -136,7 +141,10 @@ export function makeProgressLogging({
     /** @param {{path: string, pattern: string, replacement: string, summary?: string, all?: boolean, caseInsensitive?: boolean}} args */
     async edit_regex(args) {
       requireSummary(args.summary);
-      if (allowAll || (allowLocal && isWithinRoot(args.path, process.cwd()))) {
+      if (
+        policy.allowAll ||
+        (policy.allowLocal && isWithinRoot(args.path, process.cwd()))
+      ) {
         logger.info(`Editing (regex): ${args.path} — ${args.summary}`);
       } else if (confirm) {
         const detail = renderRegex(args.pattern, args.replacement, args);
@@ -159,7 +167,12 @@ export function makeProgressLogging({
     else logger.info(`Using tool: ${name}`);
   }
 
-  const onthinking = showThinking ? onprogress : undefined;
+  // Always a function so /set can flip showThinking mid-session; it checks
+  // the live policy at call time.
+  /** @param {string} message */
+  const onthinking = (message) => {
+    if (policy.showThinking) onprogress(message);
+  };
 
   /**
    * Fired once when the agent's context usage exceeds the warning threshold.

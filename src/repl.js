@@ -11,11 +11,13 @@ import { makeCompleter } from "./completer.js";
 import { Commands } from "./commands.js";
 import { Skills } from "./skills.js";
 import { makeProgressLogging } from "./progress-logging.js";
+import { DEFAULT_POLICY } from "./policy.js";
 import { playBell } from "./ansi.js";
 import { Logger } from "./logger.js";
 import { Context } from "./context.js";
 
 /** @import { Message } from "./index.js" */
+/** @import { Policy } from "./policy.js" */
 /** @import { Session } from "./sessions.js" */
 /** @import { CancelResource } from "./cancel.js" */
 /** @import { Config } from "./utils.js" */
@@ -41,6 +43,9 @@ export class REPLContext extends Context {
 
   /** @type {ReturnType<typeof makeProgressLogging> & {listenForCancel?: () => CancelResource?; onmessage?: (message: Message) => void}} */
   #crankOptions;
+
+  /** @type {Policy} */
+  #policy;
 
   /** @type {{fn: ((prompt: string) => Promise<void>) | null}} */
   #confirmRef = { fn: null };
@@ -71,15 +76,19 @@ export class REPLContext extends Context {
     } = options;
     this.#logger = logger;
     this.#skills = skills;
+    this.#policy = {
+      ...DEFAULT_POLICY,
+      allowLocal,
+      allowAll,
+      showThinking: !!showThinking,
+    };
     this.#crankOptions = {
       ...makeProgressLogging({
         confirm: (prompt) => {
           if (!this.#confirmRef.fn) throw new Error("confirm not yet set");
           return this.#confirmRef.fn(prompt);
         },
-        showThinking,
-        allowLocal,
-        allowAll,
+        policy: this.#policy,
         logger,
       }),
       onmessage: () =>
@@ -95,6 +104,11 @@ export class REPLContext extends Context {
   /** @returns {Skills} */
   get skills() {
     return this.#skills;
+  }
+
+  /** The live policy object, mutable via /set. @returns {Policy} */
+  get policy() {
+    return this.#policy;
   }
 
   get history() {

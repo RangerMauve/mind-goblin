@@ -19,6 +19,7 @@ export class Commands {
       commands.load("pull-session"),
       commands.load("skill"),
       commands.load("unskill"),
+      commands.load("set"),
       commands.load("help"),
       commands.load("quit"),
     ]);

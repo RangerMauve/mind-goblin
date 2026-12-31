@@ -10,6 +10,7 @@ import { dataDir, sessionFolder } from "./utils.js";
 import speakTool from "./tools/speak.js";
 import { Logger } from "./logger.js";
 import { makeProgressLogging } from "./progress-logging.js";
+import { DEFAULT_POLICY } from "./policy.js";
 
 /** @import {Message} from "./index.js" */
 /** @import {Config} from "./utils.js" */
@@ -108,7 +109,7 @@ export async function listen(options) {
   let abortLast = new AbortController();
 
   const { onprogress, onbeforetool, onthinking } = makeProgressLogging({
-    showThinking,
+    policy: { ...DEFAULT_POLICY, showThinking: showThinking ?? false },
     logger: speakLogger,
   });
 

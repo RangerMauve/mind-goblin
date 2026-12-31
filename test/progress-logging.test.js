@@ -45,7 +45,7 @@ describe("makeProgressLogging with allowLocal", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowLocal: true,
+      policy: { allowLocal: true },
       logger: new Logger(),
     });
 
@@ -66,7 +66,7 @@ describe("makeProgressLogging with allowLocal", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowLocal: true,
+      policy: { allowLocal: true },
       logger: new Logger(),
     });
 
@@ -88,7 +88,7 @@ describe("makeProgressLogging with allowLocal", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowLocal: true,
+      policy: { allowLocal: true },
       logger: new Logger(),
     });
 
@@ -109,7 +109,7 @@ describe("makeProgressLogging with allowLocal", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowLocal: true,
+      policy: { allowLocal: true },
       logger: new Logger(),
     });
 
@@ -132,7 +132,7 @@ describe("makeProgressLogging with allowLocal", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowLocal: false,
+      policy: { allowLocal: false },
       logger: new Logger(),
     });
 
@@ -170,7 +170,7 @@ describe("makeProgressLogging with allowLocal", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowLocal: false,
+      policy: { allowLocal: false },
       logger: new Logger(),
     });
 
@@ -196,7 +196,7 @@ describe("makeProgressLogging with allowAll", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowAll: true,
+      policy: { allowAll: true },
       logger: new Logger(),
     });
 
@@ -217,7 +217,7 @@ describe("makeProgressLogging with allowAll", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowAll: true,
+      policy: { allowAll: true },
       logger: new Logger(),
     });
 
@@ -239,7 +239,7 @@ describe("makeProgressLogging with allowAll", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowAll: true,
+      policy: { allowAll: true },
       logger: new Logger(),
     });
 
@@ -262,7 +262,7 @@ describe("makeProgressLogging with allowAll", () => {
 
     const { onbeforetool } = makeProgressLogging({
       confirm,
-      allowAll: false,
+      policy: { allowAll: false },
       logger: new Logger(),
     });
 
@@ -361,7 +361,7 @@ describe("regex edit confirm text", () => {
       confirm: async (msg) => {
         prompt = msg.replace(stripAnsi, "");
       },
-      allowLocal: false,
+      policy: { allowLocal: false },
       logger: new Logger(),
     });
     await onbeforetool("edit_regex", args);
@@ -381,7 +381,7 @@ describe("regex edit confirm text", () => {
       confirm: async (msg) => {
         prompt = msg.replace(stripAnsi, "");
       },
-      allowLocal: false,
+      policy: { allowLocal: false },
       logger: new Logger(),
     });
     await onbeforetool("edit_file", args);
@@ -506,7 +506,7 @@ describe("missing summary", () => {
     await expectMissingSummary(
       "shell_command",
       { command: "rm -rf /" },
-      { allowAll: true },
+      { policy: { allowAll: true } },
     );
   });
 
