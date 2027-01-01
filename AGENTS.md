@@ -91,7 +91,7 @@ Each command file exports:
 
 Register new commands by adding a `commands.load("name")` line in `src/commands.js` → `Commands.default()`.
 
-`/set` shows or changes live session params: policy flags (`allowLocal`, `allowAll`, `showThinking` — stored on a mutable `Policy` object in `REPLContext`, exposed via `context.policy`, re-read at every tool call by `makeProgressLogging`), sampling params (`model`, `temperature`, `top_p`, `top_k`, `max_tokens`, `seed` — written to `goblin.config`), `maxIterations`, `debug`, and `readonly` (one-way: can only be enabled mid-session; it re-filters `goblin.tools`). When adding a live-togglable param, register it in the `SETTABLE` map in `src/commands/set.js`.
+`/set` shows or changes live session params: policy flags (`allowLocal`, `allowAll`, `showThinking` — stored on a mutable `Policy` object in `REPLContext`, exposed via `context.policy`, re-read at every tool call by `makeProgressLogging`), sampling params (`temperature`, `top_p`, `top_k`, `max_tokens`, `seed` — written to `goblin.config`), `maxIterations`, `debug`, and `readonly` (one-way: can only be enabled mid-session; it re-filters `goblin.tools`). `model` takes a **preset name** from the live `goblin.config.models` record (same semantics as `--model`) and merges the preset into the config in place. When adding a live-togglable param, register it in the `SETTABLE` map in `src/commands/set.js`.
 
 ### Context (`src/context.js`)
 

@@ -10,7 +10,32 @@ export const description = "Show or change live session parameters";
  * @property {(value: string) => any} parse
  * @property {(context: REPLContext) => any} get
  * @property {(context: REPLContext, value: any) => void} set
+ * @property {(context: REPLContext) => string[] | Promise<string[]>} [complete] - dynamic value candidates for tab completion
  */
+
+/**
+ * List the model preset names on the live config, like the --model flag.
+ * @param {REPLContext} context
+ * @returns {string[]}
+ */
+function completeModels(context) {
+  return Object.keys(context.goblin.config.models ?? {});
+}
+
+/**
+ * Resolve a preset from the live config's models record, like resolveModel().
+ * @param {REPLContext} context
+ * @param {string} name
+ */
+function applyModel(context, name) {
+  const models = context.goblin.config.models ?? {};
+  const preset = models[name];
+  if (!preset) {
+    const available = Object.keys(models).join(", ") || "(none)";
+    throw new Error(`Unknown model "${name}". Available models: ${available}`);
+  }
+  context.goblin.config = { ...context.goblin.config, ...preset };
+}
 
 /**
  * @param {string} value
@@ -82,12 +107,14 @@ const SETTABLE = {
   },
   model: {
     type: "string",
-    description: "model name for API calls",
+    description: "model preset name (like --model)",
     parse: (value) => value,
     get: (context) => context.goblin.config.model,
     set: (context, value) => {
-      context.goblin.config.model = value;
+      // Same semantics as --model: swap in the resolved preset config.
+      applyModel(context, value);
     },
+    complete: completeModels,
   },
   temperature: {
     type: "number",
@@ -194,16 +221,26 @@ export default async function set(line, context) {
 
 /**
  * @param {string} prefix
- * @returns {string[]}
+ * @param {REPLContext} context
+ * @returns {Promise<string[]>}
  */
-export function complete(prefix) {
+export async function complete(prefix, context) {
   const parts = prefix.split(/\s+/);
   if (parts.length <= 1) {
     const start = parts[0] ?? "";
-    return Object.keys(SETTABLE).filter((key) => key.startsWith(start));
+    // Trailing space so the next tab lands on the value.
+    return Object.keys(SETTABLE)
+      .filter((key) => key.startsWith(start))
+      .map((key) => key + " ");
   }
   const param = SETTABLE[parts[0]];
-  if (!param || param.type !== "boolean") return [];
+  if (!param) return [];
   const valueStart = parts.slice(1).join(" ");
+  if (param.complete) {
+    return (await param.complete(context)).filter((v) =>
+      v.startsWith(valueStart),
+    );
+  }
+  if (param.type !== "boolean") return [];
   return ["true", "false"].filter((v) => v.startsWith(valueStart));
 }

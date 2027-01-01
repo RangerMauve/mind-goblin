@@ -92,13 +92,48 @@ test("/set sets sampling params on the goblin config", async (t) => {
   delete context.goblin.config.temperature;
 });
 
-test("/set sets model on the goblin config", async (t) => {
-  const { context, output } = await runSet(t, "model some-model");
-  assert.equal(context.goblin.config.model, "some-model");
-  assert.match(output, /Set model = some-model/);
-  // restore the shared conf
-  context.goblin.config.model = "qwen3.5:4b";
+test("/set model applies the preset like --model", async (t) => {
+  const { context, output } = await withTestModels(t, async () => {
+    return runSet(t, "model test-preset");
+  });
+  assert.equal(context.goblin.config.model, "preset-model");
+  assert.match(output, /Set model = test-preset/);
 });
+
+test("/set model warns on an unknown preset", async (t) => {
+  const { output } = await withTestModels(t, () => runSet(t, "model nope"));
+  assert.match(output, /Unknown model "nope"/);
+});
+
+test("/set model completion lists the config presets", async (t) => {
+  await withTestModels(t, async () => {
+    const { context } = makeRecordingContext(t);
+    const { complete } = await import("../src/commands/set.js");
+    assert.deepEqual(await complete("model ", context), [
+      "default",
+      "test-preset",
+    ]);
+    assert.deepEqual(await complete("model t", context), ["test-preset"]);
+  });
+});
+
+/**
+ * Temporarily add a test preset to conf.models, run fn, restore afterwards.
+ * @param {import("node:test").TestContext} t
+ * @param {() => Promise<any>} fn
+ */
+async function withTestModels(t, fn) {
+  const { conf } = await import("../src/utils.js");
+  const original = conf.models;
+  conf.models = {
+    default: { model: "qwen3.5:4b" },
+    "test-preset": { model: "preset-model" },
+  };
+  t.after(() => {
+    conf.models = original;
+  });
+  return fn();
+}
 
 test("/set enables readonly and strips write tools", async (t) => {
   const { context, run, logged } = await makeFullSetContext(t);
@@ -125,12 +160,12 @@ test("/set warns about unknown params", async (t) => {
   assert.match(output, /Unknown param/);
 });
 
-test("/set completion suggests keys then boolean values", async () => {
+test("/set completion suggests keys with a trailing space", async (t) => {
+  const { context } = makeRecordingContext(t);
   const commands = await makeCommands("set");
   assert.ok(commands.has("/set"), "command is registered");
   const { complete } = await import("../src/commands/set.js");
-  assert.ok(complete("").includes("allowLocal"));
-  assert.ok(complete("allow").includes("allowAll"));
-  assert.deepEqual(complete("readonly ").sort(), ["false", "true"]);
-  assert.deepEqual(complete("model "), []);
+  assert.ok((await complete("", context)).includes("allowLocal "));
+  assert.ok((await complete("allow", context)).includes("allowAll "));
+  assert.deepEqual(await complete("readonly ", context), ["true", "false"]);
 });
